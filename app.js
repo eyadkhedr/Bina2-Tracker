@@ -60,22 +60,28 @@ function weekStats(ws){
 }
 function streak(){let c=cur(),n=0;const ok=x=>sum(checks(getD(x)))/14>=.7;if(!ok(c))c=addDays(c,-1);while(ok(c)){n++;c=addDays(c,-1)}return n}
 
-const row=(a,label,on,sub,mark)=>`<button class="row${on?' on':''}" data-a="${a}"><span class="box">${on?(mark||'✓'):''}</span><span class="t">${label}${sub?`<small>${sub}</small>`:''}</span></button>`;
+const row=(a,label,on,sub,mark)=>`<button class="row${on?' on':''}${mark==='ق'?' q':''}" data-a="${a}"><span class="box">${on?(mark||'✓'):''}</span><span class="t">${label}${sub?`<small>${sub}</small>`:''}</span></button>`;
 
 function rToday(){
- const ds=vd(),d=getD(ds),ws=weekStart(ds),w=getW(ws),st=weekStats(ws),isCur=ds===cur(),tot=dhTotal(d);
- const old=Object.keys(S.days).length&&Date.now()-S.set.backup>6048e5;
- return `<header><button data-a="prev">→</button><div><h1>${AD[dow(ds)]} ${ds}</h1><small>يبدأ الفجر ${tf(fajrOf(ds))}${isCur?'':' · يوم سابق'}</small></div><button data-a="next" ${isCur?'disabled':''}>←</button></header>
- <span class="pill">سلسلة الأيام: ${streak()}</span>
+ const ds=vd(),d=getD(ds),ws=weekStart(ds),st=weekStats(ws),w=st.w,isCur=ds===cur(),tot=dhTotal(d);
+ const pct=Math.round(sum(checks(d))/14*100),old=Object.keys(S.days).length&&Date.now()-S.set.backup>6048e5;
+ const left=fajrOf(addDays(ds,1))-Date.now(),hh=Math.floor(left/36e5),mm=Math.floor(left%36e5/6e4);
+ const last=k=>d[k].length?'آخر تسجيل '+tf(d[k][d[k].length-1]):'اضغط للتسجيل';
+ const sec=(t,n,m,b,x)=>`<section class="${n>=m?'full':''}"><h2>${t}<span class="cnt">${x!==undefined?x:n+'/'+m}</span></h2>${b}</section>`;
+ const nAdh=Object.values(d.adh).filter(Boolean).length;
+ return `<header><button class="nb" data-a="prev" aria-label="اليوم السابق">→</button><div class="hd"><h1>${AD[dow(ds)]}</h1><small>${ds} · يبدأ الفجر ${tf(fajrOf(ds))}</small></div><div class="rg"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16"/><circle class="fg" cx="18" cy="18" r="16" pathLength="100" stroke-dasharray="${pct} 100"/></svg><b>${pct}%</b></div><button class="nb" data-a="next" ${isCur?'disabled':''} aria-label="اليوم التالي">←</button></header>
+ <div class="meta"><span class="pill">سلسلة ${streak()} يوم</span>${isCur&&left>0?`<span class="pill">يتبقى ${hh} س ${mm} د</span>`:'<span class="pill gold">يوم سابق</span>'}</div>
  ${old?'<button class="banner" data-a="export">لم تحفظ نسخة احتياطية منذ أكثر من أسبوع. اضغط للتصدير</button>':''}
- <section><h2>الوتر</h2>${row('tg:witr','صلاة الوتر',d.witr)}${row('tg:r10','قراءة 10 آيات في الوتر',d.r10)}${row('tg:duaW','الدعاء في الوتر',d.duaW,'بعد الركوع أو في السجود')}</section>
- <section><h2>الاستغفار بعد الصلوات</h2><div class="chips">${PR.map((p,i)=>`<button class="${d.ist[i]?'on':''}" data-a="ist:${i}">${p}</button>`).join('')}</div></section>
- <section><h2>الأذكار <small>اضغط مرة: تم · مرتين: قضاء</small></h2>${ADH.map(([k,n,s])=>row('adh:'+k,n,d.adh[k],d.adh[k]===2?'قضاء':s,d.adh[k]===2?'ق':'✓')).join('')}</section>
- <section><h2>الذكر المطلق <span>${tot}/30</span></h2>${DH.map((n,i)=>`<div class="ctr"><span>${n}</span><button data-a="dm:${i}">−</button><b>${d.dh[i]}</b><button data-a="dp:${i}">+</button></div>`).join('')}${row('x',`الإجمالي ${tot} من 30`,tot>=30)}</section>
- <section><h2>المجالس <small>هذا الأسبوع</small></h2><div class="two">
- <button class="tap${st.mi>=10?' done':''}" data-a="tap:mi"><b>${st.mi}/10</b>الاستغفار في المجلس<small>اليوم: ${d.mi.length}</small></button>
- <button class="tap${st.md>=10?' done':''}" data-a="tap:md"><b>${st.md}/10</b>الدعاء بعد المجلس<small>اليوم: ${d.md.length}</small></button></div></section>
- <section><h2>دعاء الأسبوع</h2>${w.text?`<div class="card">${esc(w.text)}</div>`:'<small>اكتب دعاء الأسبوع من تبويب الأسبوع</small>'}${row('tg:wd','الإلحاح في الدعاء اليوم',d.wd)}</section>`;
+ <div class="cols">
+ ${sec('الوتر',d.witr+d.r10+d.duaW,3,row('tg:witr','صلاة الوتر',d.witr)+row('tg:r10','قراءة 10 آيات في الوتر',d.r10)+row('tg:duaW','الدعاء في الوتر',d.duaW,'بعد الركوع أو في السجود'))}
+ ${sec('الاستغفار بعد الصلوات',sum(d.ist),5,`<div class="chips">${PR.map((p,i)=>`<button class="${d.ist[i]?'on':''}" data-a="ist:${i}">${p}</button>`).join('')}</div>`)}
+ ${sec('الأذكار',nAdh,4,ADH.map(([k,n,s])=>row('adh:'+k,n,d.adh[k],d.adh[k]===2?'قضاء':s,d.adh[k]===2?'ق':'✓')).join(''),`اضغط: تم · مرتين: قضاء`)}
+ ${sec('الذكر المطلق',tot,30,`<div class="bar"><i style="width:${Math.min(100,tot/30*100)}%"></i></div>`+DH.map((n,i)=>`<div class="ctr"><span>${n}</span><button data-a="dm:${i}" aria-label="نقص">−</button><b>${d.dh[i]}</b><button data-a="dp:${i}" aria-label="زيادة">+</button></div>`).join('')+row('x','يتحقق تلقائياً عند 30',tot>=30),tot+'/30')}
+ ${sec('المجالس (هذا الأسبوع)',Math.min(st.mi,10)+Math.min(st.md,10),20,`<div class="two">
+ <button class="tap${st.mi>=10?' done':''}" data-a="tap:mi"><b>${st.mi}/10</b>الاستغفار في المجلس<small>${last('mi')}</small><i class="pb" style="width:${Math.min(100,st.mi*10)}%"></i></button>
+ <button class="tap${st.md>=10?' done':''}" data-a="tap:md"><b>${st.md}/10</b>الدعاء بعد المجلس<small>${last('md')}</small><i class="pb" style="width:${Math.min(100,st.md*10)}%"></i></button></div>`,'')}
+ ${sec('دعاء الأسبوع',d.wd,1,(w.text?`<div class="card">${esc(w.text)}</div>`:'<small>اكتب دعاء الأسبوع من تبويب الأسبوع</small>')+row('tg:wd','الإلحاح في الدعاء اليوم',d.wd),'')}
+ </div>`;
 }
 
 const DI=[['صلاة الوتر',d=>d.witr],['10 آيات في الوتر',d=>d.r10],['الدعاء في الوتر',d=>d.duaW],['إلحاح دعاء الأسبوع',d=>d.wd],...PR.map((p,i)=>['استغفار بعد '+p,d=>d.ist[i]]),['أذكار الصباح',d=>d.adh.morning],['أذكار المساء',d=>d.adh.evening],['دعاء الاستيقاظ',d=>d.adh.wake],['آية الكرسي للنوم',d=>d.adh.sleep],['الذكر المطلق 30',d=>dhTotal(d)>=30?1:0]];
@@ -88,7 +94,7 @@ function rWeek(){
  <div class="bar"><i style="width:${st.pct}%"></i></div>
  <section><h2>مهام الأسبوع</h2>${row('wk:fri','دعاء الجمعة (العصر إلى المغرب، 5 دقائق أو أكثر)',w.fri)}${row('wk:list','كتابة قائمة الدعاء',w.list)}${row('wk:istk','الاستخارة مرة في الأسبوع',w.istk)}
  <input type="text" id="wtext" data-c="wtext" placeholder="دعاء هذا الأسبوع" value="${esc(w.text)}"></section>
- <section><h2>ملخص الأيام</h2><div class="card">${DI.map(([n,f])=>{const c=st.ds.filter(d=>f(d)).length,m=st.ds.filter(d=>f(d)===2).length;return `<div class="line"><span>${n}</span><span>${c}/7${m?` · قضاء ${m}`:''}</span></div>`}).join('')}
+ <section><h2>ملخص الأيام</h2><div class="card">${DI.map(([n,f])=>{const c=st.ds.filter(d=>f(d)).length,m=st.ds.filter(d=>f(d)===2).length;return `<div class="line"><span>${n}</span><span class="mini"><i style="width:${c/7*100}%"></i></span><span>${c}/7${m?` · قضاء ${m}`:''}</span></div>`}).join('')}
  <div class="line"><span>الاستغفار في المجالس</span><span>${st.mi}/10</span></div><div class="line"><span>الدعاء بعد المجالس</span><span>${st.md}/10</span></div></div><small>${dhw}</small></section>
  <section><h2>سجل المجالس</h2><b>الاستغفار</b>${logs('mi')}<br><b>الدعاء</b>${logs('md')}</section>
  <section><h2>الأسابيع السابقة</h2>${hist.map(h=>`<button class="row" data-a="vw:${h}"><span class="t">${h}</span><span>${weekStats(h).pct}%</span></button>`).join('')||'<small>لا يوجد سجل بعد</small>'}</section>`;
@@ -119,8 +125,11 @@ async function exportData(){
 async function imp(f){
  try{const j=JSON.parse(await f.text());if(!j.days||!j.weeks)throw 0;if(!confirm('سيتم استبدال البيانات الحالية. متابعة؟'))return;S=Object.assign(blank(),j);save();render()}catch(e){alert('ملف غير صالح')}
 }
+const FB=['tg','ist','adh','dp','dm','tap','wk'];
+function pop(a){const k=a.split(':')[0];if(!FB.includes(k))return;const el=document.querySelector(`[data-a="${a}"]`);if(!el)return;el.classList.add('pop');const b=(k==='dp'||k==='dm')?el.parentElement.querySelector('b'):k==='tap'?el.querySelector('b'):null;if(b)b.classList.add('bump')}
 async function act(a){
  const p=a.split(':'),k=p[0],v=p[1],ds=vd();
+ if(navigator.vibrate&&FB.includes(k))navigator.vibrate(k==='tap'?20:10);
  switch(k){
  case 'tab':V.tab=v;scrollTo(0,0);break;
  case 'prev':V.date=addDays(ds,-1);break;
@@ -141,7 +150,7 @@ async function act(a){
  case 'import':$('#file').click();return;
  case 'export':await exportData();break;
  }
- render();
+ render();pop(a);
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)act(b.dataset.a)});
 document.addEventListener('change',e=>{
