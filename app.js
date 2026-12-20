@@ -172,5 +172,7 @@ let last=cur();
 const tick=()=>{const c=cur();if(c!==last){last=c;if(!V.date)render()}};
 setInterval(tick,60000);document.addEventListener('visibilitychange',tick);
 render();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;let rl=0;
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!rl){rl=1;location.reload()}});
+ navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});}
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
