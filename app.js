@@ -26,17 +26,21 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const AD=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 const PR=['الفجر','الظهر','العصر','المغرب','العشاء'];
 const ADH=[['morning','أذكار الصباح','من الفجر إلى الشروق'],['evening','أذكار المساء','من العصر إلى المغرب'],['wake','دعاء الاستيقاظ','الحمد لله الذي أحيانا بعدما أماتنا وإليه النشور'],['sleep','آية الكرسي عند النوم','']];
-const DH=['الحمد لله','الله أكبر','سبحان الله','لا إله إلا الله','لا حول ولا قوة إلا بالله','الصلاة على النبي ﷺ'];
+const DH=['الحمد لله','الله أكبر','سبحان الله','لا إله إلا الله','لا حول ولا قوة إلا بالله','الصلاة على النبي ﷺ','أستغفر الله'];
+const QK=['morning','evening'];
+const TR=['«وأن غراسها: سبحان الله، والحمد لله، ولا إله إلا الله، والله أكبر»','رواه الترمذي'];
+const HN=[TR,TR,TR,TR,['«ألا أدلك على كنز من كنوز الجنة؟ لا حول ولا قوة إلا بالله»','متفق عليه'],['«من صلى علي صلاة صلى الله عليه بها عشرا»','رواه مسلم'],['«والله إني لأستغفر الله وأتوب إليه في اليوم أكثر من سبعين مرة»','رواه البخاري']];
 const tf=t=>new Intl.DateTimeFormat('ar-EG',{timeZone:TZ,hour:'numeric',minute:'2-digit'}).format(t);
 const tfd=t=>new Intl.DateTimeFormat('ar-EG',{timeZone:TZ,weekday:'short',hour:'numeric',minute:'2-digit'}).format(t);
 
 const blank=()=>({days:{},weeks:{},list:[],set:{theme:'auto',off:0,backup:0}});
 let S=(()=>{try{return Object.assign(blank(),JSON.parse(localStorage.getItem(KEY)))}catch(e){return blank()}})();
 const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
-const dDef=()=>({witr:0,r10:0,duaW:0,wd:0,ist:[0,0,0,0,0],adh:{morning:0,evening:0,wake:0,sleep:0},dh:[0,0,0,0,0,0],mi:[],md:[]});
+const dDef=()=>({witr:0,r10:0,duaW:0,wd:0,ist:[0,0,0,0,0],adh:{morning:0,evening:0,wake:0,sleep:0},dh:[0,0,0,0,0,0,0],dhm:0,mi:[],md:[]});
 const wDef=()=>({text:'',fri:0,list:0,istk:0});
-const getD=ds=>Object.assign(dDef(),S.days[ds]);
-const edD=ds=>S.days[ds]||(S.days[ds]=dDef());
+const fixD=d=>{while(d.dh.length<DH.length)d.dh.push(0);return d};
+const getD=ds=>fixD(Object.assign(dDef(),S.days[ds]));
+const edD=ds=>fixD(S.days[ds]||(S.days[ds]=dDef()));
 const getW=ws=>Object.assign(wDef(),S.weeks[ws]);
 const edW=ws=>S.weeks[ws]||(S.weeks[ws]=wDef());
 
@@ -45,12 +49,13 @@ const fajrOf=ds=>sunTimes(ds).fajr+(S.set.off||0)*6e4;
 const cycleOf=t=>{const td=cairoDate(t);return t<fajrOf(td)?addDays(td,-1):td};
 const weekStart=ds=>addDays(ds,-((dow(ds)-3+7)%7));
 const cur=()=>cycleOf(Date.now());
-const V={tab:'today',date:null,week:null};
+const V={tab:'today',date:null,week:null,note:-1};
 const vd=()=>V.date||cur();
 const wsel=()=>V.week||weekStart(cur());
 
 const dhTotal=d=>d.dh.reduce((a,b)=>a+b,0);
-const checks=d=>[d.witr,d.r10,d.duaW,d.wd,...d.ist,...Object.values(d.adh).map(v=>v?1:0),dhTotal(d)>=30?1:0].map(Number);
+const dhDone=d=>dhTotal(d)>=30||d.dhm?1:0;
+const checks=d=>[d.witr,d.r10,d.duaW,d.wd,...d.ist,...Object.values(d.adh).map(v=>v?1:0),dhDone(d)].map(Number);
 const sum=a=>a.reduce((x,y)=>x+y,0);
 function weekStats(ws){
  const days=[...Array(7)].map((_,i)=>addDays(ws,i)),ds=days.map(getD),w=getW(ws);
@@ -67,16 +72,17 @@ function rToday(){
  const pct=Math.round(sum(checks(d))/14*100),old=Object.keys(S.days).length&&Date.now()-S.set.backup>6048e5;
  const left=fajrOf(addDays(ds,1))-Date.now(),hh=Math.floor(left/36e5),mm=Math.floor(left%36e5/6e4);
  const last=k=>d[k].length?'آخر تسجيل '+tf(d[k][d[k].length-1]):'اضغط للتسجيل';
- const sec=(t,n,m,b,x)=>`<section class="${n>=m?'full':''}"><h2>${t}<span class="cnt">${x!==undefined?x:n+'/'+m}</span></h2>${b}</section>`;
+ const sec=(t,n,m,b,x)=>`<section class="${n>=m?'full':''}"><h2>${t}<span class="cnt">${x!==undefined?x:n+'/'+m}</span></h2><div class="bar"><i style="width:${Math.min(100,m?n/m*100:0)}%"></i></div>${b}</section>`;
  const nAdh=Object.values(d.adh).filter(Boolean).length;
  return `<header><button class="nb" data-a="prev" aria-label="اليوم السابق">→</button><div class="hd"><h1>${AD[dow(ds)]}</h1><small>${ds} · يبدأ الفجر ${tf(fajrOf(ds))}</small></div><div class="rg"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16"/><circle class="fg" cx="18" cy="18" r="16" pathLength="100" stroke-dasharray="${pct} 100"/></svg><b>${pct}%</b></div><button class="nb" data-a="next" ${isCur?'disabled':''} aria-label="اليوم التالي">←</button></header>
  <div class="meta"><span class="pill">سلسلة ${streak()} يوم</span>${isCur&&left>0?`<span class="pill">يتبقى ${hh} س ${mm} د</span>`:'<span class="pill gold">يوم سابق</span>'}</div>
+ ${(!((typeof matchMedia==='function'&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone)&&!S.set.noInst)?'<div class="note"><span>ثبّت التطبيق أولاً قبل أن تبدأ التسجيل. آيفون: سفاري ← مشاركة ← إضافة إلى الشاشة الرئيسية. أندرويد: قائمة المتصفح ← تثبيت التطبيق. البيانات المسجلة في المتصفح لا تنتقل إلى التطبيق المثبّت.</span><button data-a="hideinst" aria-label="إغلاق">✕</button></div>':''}
  ${old?'<button class="banner" data-a="export">لم تحفظ نسخة احتياطية منذ أكثر من أسبوع. اضغط للتصدير</button>':''}
  <div class="cols">
  ${sec('الوتر',d.witr+d.r10+d.duaW,3,row('tg:witr','صلاة الوتر',d.witr)+row('tg:r10','قراءة 10 آيات في الوتر',d.r10)+row('tg:duaW','الدعاء في الوتر',d.duaW,'بعد الركوع أو في السجود'))}
  ${sec('الاستغفار بعد الصلوات',sum(d.ist),5,`<div class="chips">${PR.map((p,i)=>`<button class="${d.ist[i]?'on':''}" data-a="ist:${i}">${p}</button>`).join('')}</div>`)}
- ${sec('الأذكار',nAdh,4,ADH.map(([k,n,s])=>row('adh:'+k,n,d.adh[k],d.adh[k]===2?'قضاء':s,d.adh[k]===2?'ق':'✓')).join(''),`اضغط: تم · مرتين: قضاء`)}
- ${sec('الذكر المطلق',tot,30,`<div class="bar"><i style="width:${Math.min(100,tot/30*100)}%"></i></div>`+DH.map((n,i)=>`<div class="ctr"><span>${n}</span><button data-a="dm:${i}" aria-label="نقص">−</button><b>${d.dh[i]}</b><button data-a="dp:${i}" aria-label="زيادة">+</button></div>`).join('')+row('x','يتحقق تلقائياً عند 30',tot>=30),tot+'/30')}
+ ${sec('الأذكار',nAdh,4,ADH.map(([k,n,s])=>{const q=QK.includes(k)&&d.adh[k]===2;return row('adh:'+k,n,d.adh[k],q?'قضاء':s,q?'ق':'✓')}).join(''),'الصباح والمساء: مرتين = قضاء')}
+ ${sec('الذكر المطلق',d.dhm?30:tot,30,DH.map((n,i)=>`<div class="cw"><div class="ctr"><span>${n}</span><button data-a="dm:${i}" aria-label="نقص">−</button><b>${d.dh[i]}</b><button data-a="dp:${i}" aria-label="زيادة">+</button></div>${V.note===i?`<p class="hn">${HN[i][0]}<small>${HN[i][1]}</small></p>`:''}</div>`).join('')+row('dhm','أتممت 30 ذكراً',dhDone(d),'يتحقق تلقائياً عند 30، أو اضغط هنا لو عددتها بنفسك'),tot+'/30')}
  ${sec('المجالس (هذا الأسبوع)',Math.min(st.mi,10)+Math.min(st.md,10),20,`<div class="two">
  <button class="tap${st.mi>=10?' done':''}" data-a="tap:mi"><b>${st.mi}/10</b>الاستغفار في المجلس<small>${last('mi')}</small><i class="pb" style="width:${Math.min(100,st.mi*10)}%"></i></button>
  <button class="tap${st.md>=10?' done':''}" data-a="tap:md"><b>${st.md}/10</b>الدعاء بعد المجلس<small>${last('md')}</small><i class="pb" style="width:${Math.min(100,st.md*10)}%"></i></button></div>`,'')}
@@ -84,7 +90,7 @@ function rToday(){
  </div>`;
 }
 
-const DI=[['صلاة الوتر',d=>d.witr],['10 آيات في الوتر',d=>d.r10],['الدعاء في الوتر',d=>d.duaW],['إلحاح دعاء الأسبوع',d=>d.wd],...PR.map((p,i)=>['استغفار بعد '+p,d=>d.ist[i]]),['أذكار الصباح',d=>d.adh.morning],['أذكار المساء',d=>d.adh.evening],['دعاء الاستيقاظ',d=>d.adh.wake],['آية الكرسي للنوم',d=>d.adh.sleep],['الذكر المطلق 30',d=>dhTotal(d)>=30?1:0]];
+const DI=[['صلاة الوتر',d=>d.witr],['10 آيات في الوتر',d=>d.r10],['الدعاء في الوتر',d=>d.duaW],['إلحاح دعاء الأسبوع',d=>d.wd],...PR.map((p,i)=>['استغفار بعد '+p,d=>d.ist[i]]),['أذكار الصباح',d=>d.adh.morning],['أذكار المساء',d=>d.adh.evening],['دعاء الاستيقاظ',d=>d.adh.wake],['آية الكرسي للنوم',d=>d.adh.sleep],['الذكر المطلق 30',d=>dhDone(d)]];
 function rWeek(){
  const ws=wsel(),st=weekStats(ws),w=st.w,end=addDays(ws,6),isCurW=ws===weekStart(cur());
  const hist=[...new Set(Object.keys(S.days).map(weekStart))].sort().reverse();
@@ -125,18 +131,21 @@ async function exportData(){
 async function imp(f){
  try{const j=JSON.parse(await f.text());if(!j.days||!j.weeks)throw 0;if(!confirm('سيتم استبدال البيانات الحالية. متابعة؟'))return;S=Object.assign(blank(),j);save();render()}catch(e){alert('ملف غير صالح')}
 }
-const FB=['tg','ist','adh','dp','dm','tap','wk'];
+const FB=['dhm','tg','ist','adh','dp','dm','tap','wk'];
 function pop(a){const k=a.split(':')[0];if(!FB.includes(k))return;const el=document.querySelector(`[data-a="${a}"]`);if(!el)return;el.classList.add('pop');const b=(k==='dp'||k==='dm')?el.parentElement.querySelector('b'):k==='tap'?el.querySelector('b'):null;if(b)b.classList.add('bump')}
 async function act(a){
  const p=a.split(':'),k=p[0],v=p[1],ds=vd();
+ V.note=k==='dp'?+v:-1;
  if(navigator.vibrate&&FB.includes(k))navigator.vibrate(k==='tap'?20:10);
  switch(k){
  case 'tab':V.tab=v;scrollTo(0,0);break;
+ case 'dhm':{const d=edD(ds);if(dhTotal(d)<30){d.dhm=d.dhm?0:1;save()}break}
+ case 'hideinst':S.set.noInst=1;save();break;
  case 'prev':V.date=addDays(ds,-1);break;
  case 'next':{const n=addDays(ds,1);V.date=n>=cur()?null:n;break}
  case 'tg':{const d=edD(ds);d[v]=d[v]?0:1;save();break}
  case 'ist':{edD(ds).ist[+v]^=1;save();break}
- case 'adh':{const d=edD(ds);d.adh[v]=(d.adh[v]+1)%3;save();break}
+ case 'adh':{const d=edD(ds);d.adh[v]=(d.adh[v]+1)%(QK.includes(v)?3:2);save();break}
  case 'dp':case 'dm':{const d=edD(ds);d.dh[+v]=Math.max(0,d.dh[+v]+(k==='dp'?1:-1));save();break}
  case 'tap':{edD(ds)[v].push(Date.now());save();break}
  case 'del':{edD(p[2])[v].splice(+p[3],1);save();break}
