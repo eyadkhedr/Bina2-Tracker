@@ -21,4 +21,4 @@ Settings > Export. Save the file to Drive / iCloud / send it to yourself. Import
 - Streak = consecutive days with 70%+ of the daily items done.
 
 ## Adding new homework
-Edit `app.js` (daily items: `checks`, `rToday`, `DI`; weekly items: `wDef`, `rWeek`) or ask Claude.
+Open `app.js`, find `defCfg` (marked HOMEWORK) and add a line to `daily` or `weekly`, e.g. `{id:'x1',n:'اسم المهمة',g:'other'}` (add `q:1` to allow made-up status). Ids must be unique and never reused. Commit and push.

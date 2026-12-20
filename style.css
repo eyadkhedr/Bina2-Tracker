@@ -123,3 +123,27 @@ nav button.act{color:var(--ac);font-weight:600;background:color-mix(in srgb,var(
 }
 @media (max-width:380px){.grid{grid-template-columns:minmax(0,1fr) repeat(7,26px) 40px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+details{background:var(--s);border:1px solid var(--bd);border-radius:var(--r2);padding:2px 14px;box-shadow:var(--sh);margin-top:8px}
+summary{cursor:pointer;padding:12px 0;list-style:none;display:flex;justify-content:space-between;align-items:center}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";width:8px;height:8px;border:solid var(--mu);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .2s}
+details[open] summary::after{transform:rotate(-135deg)}
+.offg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding-bottom:10px}
+.offg label{font-size:.8rem;color:var(--mu)}.offg input{margin-top:2px;text-align:center;padding:8px}
+.ok{color:var(--gold);font-weight:600;margin:0 0 8px;animation:slide .3s}
+.du{display:flex;align-items:center;gap:4px;background:var(--s);box-shadow:var(--sh);border:1px solid var(--bd);border-radius:var(--r2);padding:8px 8px 8px 12px;margin-bottom:8px}
+.du .ar{flex:1;padding-inline:6px}
+.du button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.du button{width:36px;height:36px;border-radius:50%;color:var(--mu);display:grid;place-items:center;flex:none}
+.du .ck{width:30px;height:30px;border:2px solid var(--bd);margin-inline-start:2px}
+.du .ck svg{width:15px;height:15px;stroke-width:2.2}
+.du.dd .ar{color:var(--mu)}.du.dd .ck{background:var(--gold);border-color:var(--gold);color:var(--on)}
+
+.sh{display:flex;align-items:center;gap:8px;width:100%;padding:2px 0;margin:0 0 10px;font-size:1rem;font-weight:600;text-align:start}
+.sh::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--bd);transition:background .3s,box-shadow .3s;flex:none}
+section.full .sh::before{background:var(--gold);box-shadow:0 0 0 4px color-mix(in srgb,var(--gold) 25%,transparent)}
+.sh .tt{flex:1}
+.sh svg{width:18px;height:18px;fill:none;stroke:var(--mu);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .25s}
+section.shut .sh svg{transform:rotate(90deg)}
+section.shut{margin:12px 0}section.shut .bar{margin-bottom:0}
