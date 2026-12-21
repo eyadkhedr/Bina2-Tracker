@@ -72,7 +72,7 @@ const weekStart=ds=>addDays(ds,-((dow(ds)-3+7)%7));
 const cur=()=>cycleOf(Date.now());
 let wl=null,wlT=0;
 async function keepAwake(){clearTimeout(wlT);wlT=setTimeout(()=>{if(wl){wl.release();wl=null}},12e4);if(wl||!navigator.wakeLock)return;try{wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}catch(e){}}
-const V={tab:'today',date:null,week:null,note:-1,cp:0,fold:{},just:0};
+const V={tab:'today',date:null,week:null,note:-1,cp:0,fold:{},just:0,help:0};
 const vd=()=>V.date||cur();
 const wsel=()=>V.week||weekStart(cur());
 
@@ -94,15 +94,6 @@ const items=()=>[...S.cfg.daily.map(t=>({id:t.id,n:t.n,f:d=>d.c[t.id]?1:0})),...
 // ---- weekly report ----
 function pending(){const n=Date.now(),w0=weekStart(cur());
  for(const ws of [w0,addDays(w0,-7)]){const W=getW(ws),due=T(addDays(ws,6)).maghrib;if(n>=due&&n<due+36*H&&!W.sent&&n>=(W.snooze||0))return ws}return null}
-function reportText(ws){
- const st=weekStats(ws),L=[`تقرير الأسبوع (${ws} إلى ${addDays(ws,6)})`,`الإنجاز: ${st.pct}%`,''];
- items().forEach(it=>{const c=st.ds.filter(d=>it.f(d)).length,q=it.id?st.ds.filter(d=>d.c[it.id]===2).length:0;L.push(`• ${it.n}: ${c}/7${q?` (قضاء ${q})`:''}`)});
- L.push(`• الاستغفار في المجالس: ${st.mi}/10`,`• الدعاء بعد المجالس: ${st.md}/10`);
- S.cfg.weekly.forEach(x=>L.push(`• ${x.n}: ${st.w.c[x.id]?'تم':'لم يتم'}`));
- if(st.w.text)L.push('',`دعاء الأسبوع: ${st.w.text}`);
- return L.join('\n');
-}
-async function copyText(t){try{await navigator.clipboard.writeText(t);return 1}catch(e){try{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();const ok=document.execCommand('copy');a.remove();return ok?1:0}catch(e2){return 0}}}
 async function saveFile(name,blob){
  const f=new File([blob],name,{type:blob.type});
  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return 1}}catch(e){if(e.name==='AbortError')return 0}
@@ -111,12 +102,16 @@ async function saveFile(name,blob){
 function ics(){
  const f=t=>new Date(t).toISOString().replace(/[-:]|\.\d{3}/g,''),e=x=>String(x).replace(/[,;\n]/g,' ');
  const o=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//bina2//AR','CALSCALE:GREGORIAN'];
- const add=(kind,ds,t,ti,de)=>o.push('BEGIN:VEVENT',`UID:bina2-${kind}-${ds}@bina2`,`DTSTAMP:${f(Date.now())}`,`DTSTART:${f(t)}`,`DTEND:${f(t+18e5)}`,`SUMMARY:${e(ti)}`,`DESCRIPTION:${e(de)}`,'BEGIN:VALARM','TRIGGER:PT0M','ACTION:DISPLAY',`DESCRIPTION:${e(ti)}`,'END:VALARM','END:VEVENT');
- let s=cur();while(dow(s)!==2)s=addDays(s,1);
- for(let i=0;i<=7;i++){const ds=addDays(s,i),t=T(ds),w=dow(ds);
-  add('am',ds,t.fajr+18e5,'أذكار الصباح','bina2 Tracker');add('pm',ds,t.asr,'أذكار المساء','bina2 Tracker');
-  if(w===5)add('fri',ds,t.maghrib-18e5,'دعاء الجمعة قبل المغرب','bina2 Tracker');
-  if(w===2){add('rep',ds,t.maghrib+3e5,'تقرير الأسبوع: افتح الفورم','الفورم '+FORM);add('rep2',ds,t.maghrib+27e5,'تذكير: تقرير الأسبوع والفورم','الفورم '+FORM)}}
+ const add=(kind,ds,t,ti,de)=>{if(t+18e5<Date.now())return;o.push('BEGIN:VEVENT',`UID:bina2-${kind}-${ds}@bina2`,`DTSTAMP:${f(Date.now())}`,`DTSTART:${f(t)}`,`DTEND:${f(t+18e5)}`,`SUMMARY:${e(ti)}`,`DESCRIPTION:${e(de)}`,'BEGIN:VALARM','TRIGGER:PT0M','ACTION:DISPLAY',`DESCRIPTION:${e(ti)}`,'END:VALARM','END:VEVENT')};
+ let s=weekStart(cur());if(dow(cur())===2)s=addDays(s,7);
+ for(let i=0;i<7;i++){const ds=addDays(s,i),t=T(ds),w=dow(ds);
+  add('am',ds,t.fajr+18e5,'أذكار الصباح','دعاء الاستيقاظ وأذكار الصباح من الفجر إلى الشروق');
+  add('dh',ds,t.dhuhr+36e5,'الذكر المطلق 30 مرة','في وقت يكون فيه عقلك غير مشغول');
+  add('pm',ds,t.asr,'أذكار المساء','من العصر إلى المغرب');
+  add('wt',ds,t.isha+108e5,'الوتر وأذكار النوم','الوتر مع 10 آيات والدعاء فيه، ثم آية الكرسي عند النوم');
+  if(w===5)add('fri',ds,t.maghrib-18e5,'دعاء الجمعة قبل المغرب','5 دقائق أو أكثر');
+  if(w===4)add('wk',ds,t.isha+36e5,'مهام الأسبوع','كتابة قائمة الدعاء والاستخارة');
+  if(w===2)add('rep',ds,t.maghrib+6e5,'تقرير الأسبوع: افتح الفورم','الفورم '+FORM)}
  o.push('END:VCALENDAR');return{text:o.join('\r\n'),start:s};
 }
 
@@ -130,7 +125,7 @@ function repBanner(){
  const ws=pending(),now=Date.now(),sn=weekStart(cur());
  if(ws){
   return `<div class="rep"><b>حان وقت تقرير الأسبوع</b><small>ولو لم يُحدَّث الفورم بعد، اضغط الزر وسنذكّرك بعد ساعة</small>
-  <div class="acts"><a class="btn" href="${esc(FORM)}" target="_blank" rel="noopener" data-a="rpo:${ws}">فتح الفورم ونسخ الملخص</a>
+  <div class="acts"><a class="btn" href="${esc(FORM)}" target="_blank" rel="noopener">فتح الفورم</a>
   <button class="btn alt" data-a="rpw:${ws}">الفورم لم يُحدَّث بعد</button><button class="btn alt" data-a="rps:${ws}">تم الإرسال</button></div></div>`}
  for(const w of [sn,addDays(sn,-7)]){const W=getW(w);if(!W.sent&&W.snooze>now)return `<div class="note"><span>سنذكّرك بالفورم بعد ${dur(W.snooze-now)}</span></div>`}
  return '';
@@ -174,7 +169,7 @@ function rWeek(){
  const dhw=DH.map((n,i)=>n+' '+sum(st.ds.map(d=>d.dh[i]))).join(' · ');
  return `<header><button class="nb" data-a="pw" aria-label="الأسبوع السابق"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button><div class="hd"><h1>أسبوع ${ws}</h1><small>${st.pct}% · التقرير الثلاثاء ${end} بعد المغرب</small></div><button class="nb" data-a="nw" ${isCurW?'disabled':''} aria-label="الأسبوع التالي"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button></header>
  <div class="bar"><i style="width:${st.pct}%"></i></div>
- <section><h2>التقرير</h2>${row('rps:'+ws,'تم إرسال التقرير',w.sent)}<div class="acts"><a class="btn" href="${esc(FORM)}" target="_blank" rel="noopener" data-a="rpo:${ws}">فتح الفورم ونسخ الملخص</a><button class="btn alt" data-a="rcopy:${ws}">${V.cp===1?'تم النسخ ✓':V.cp===-1?'تعذّر النسخ':'نسخ الملخص فقط'}</button></div></section>
+ <section><h2>التقرير</h2>${row('rps:'+ws,'تم إرسال التقرير',w.sent)}<div class="acts"><a class="btn" href="${esc(FORM)}" target="_blank" rel="noopener">فتح الفورم</a></div></section>
  <section><h2>مهام الأسبوع</h2>${S.cfg.weekly.map(x=>row('wk:'+x.id,esc(x.n),w.c[x.id])).join('')}<input type="text" id="wtext" data-c="wtext" placeholder="دعاء هذا الأسبوع" value="${esc(w.text)}"></section>
  <section><h2>الأيام <small>اضغط خانة لتعديلها</small></h2>${grid}<small>${dhw}</small></section>
  <section><h2>ملاحظات</h2>${ins}</section>
@@ -194,7 +189,12 @@ function rSet(){
  return `<header><div style="flex:1"><h1>الإعدادات</h1></div></header>
  <div class="brand">${LOGO}<div><b>bina2 <i>Tracker</i></b><small>تتبّع واجبات الدورة أسبوعاً بأسبوع</small></div></div>
  <section><h2>المظهر</h2><div class="seg">${[['auto','تلقائي'],['dark','داكن'],['light','فاتح']].map(([k,l])=>`<button class="btn${S.set.theme===k?'':' alt'}" data-a="theme:${k}">${l}</button>`).join('')}</div></section>
- <section><h2>تذكيرات التقويم</h2><small>أسبوع كامل من الثلاثاء إلى الثلاثاء: أذكار الصباح والمساء، دعاء الجمعة، وتذكيران للتقرير بعد المغرب يوم الثلاثاء. حمّل ملفاً جديداً كل ثلاثاء.</small><button class="btn" data-a="ics">تحميل تذكيرات الأسبوع</button></section>
+ <section><h2>تذكيرات التقويم</h2><small>أسبوع كامل من الأربعاء إلى الثلاثاء: أذكار الصباح والمساء، الذكر المطلق، الوتر وأذكار النوم، دعاء الجمعة، مهام الأسبوع، وتذكير واحد للتقرير بعد المغرب يوم الثلاثاء. حمّل ملفاً جديداً كل ثلاثاء.</small><button class="btn" data-a="ics">تحميل تذكيرات الأسبوع</button>
+ <details id="hlp" ${V.help?'open':''}><summary>كيف أضيف الملف إلى التقويم؟</summary>
+ <b>آيفون (تقويم آبل)</b><ol><li>اضغط تحميل ثم احفظ الملف في تطبيق «الملفات».</li><li>في «الملفات» اضغط مطولاً على الملف وأنت ممسك به بإصبع.</li><li>بإصبع آخر اضغط على تطبيق «التقويم» لفتحه، ثم أفلت الملف داخله.</li><li>اضغط «إضافة الكل» واختر التقويم.</li></ol>
+ <small>لو لم تنجح: أرسل الملف لنفسك عبر تطبيق «البريد» الأصلي، افتحه واضغط على الملف ثم «إضافة الكل».</small>
+ <b>أندرويد (تقويم Google)</b><ol><li>اضغط تحميل، فيُحفظ الملف في «التنزيلات».</li><li>افتح الملف من إشعار التنزيل أو من تطبيق «الملفات» واختر «تقويم Google».</li><li>لو لم تُضف كل الأحداث: من الكمبيوتر افتح calendar.google.com ثم الإعدادات ثم «الاستيراد والتصدير» ثم اختر الملف. ستظهر الأحداث في هاتفك تلقائياً.</li></ol>
+ <small>تأكد أن إشعارات تطبيق التقويم مفعّلة في الهاتف.</small></details></section>
  <section><h2>النسخ الاحتياطي</h2><div class="card"><small>آخر نسخة: ${b?tfd(b):'لم تؤخذ بعد'}</small>بياناتك على هذا الجهاز فقط. صدّر ملفاً أسبوعياً واحفظه في Google Drive أو iCloud أو أرسله لنفسك.</div>
  <button class="btn" data-a="export">تصدير نسخة</button><button class="btn alt" data-a="import">استيراد نسخة</button></section>
  <section><small>آيفون: ثبّت التطبيق من سفاري (مشاركة ثم إضافة إلى الشاشة الرئيسية) قبل إدخال أي بيانات، لأن بيانات سفاري لا تنتقل للتطبيق المثبّت.</small></section>`;
@@ -216,7 +216,7 @@ const secOf=(k,v)=>k==='cd'?((S.cfg.daily.find(x=>x.id===v)||{}).g||'other'):k==
 async function act(a){
  const p=a.split(':'),k=p[0],v=p[1],ds=vd();
  if(navigator.vibrate&&FB.includes(k))navigator.vibrate(k==='tap'?20:10);
- V.note=(k==='dp'||k==='dp10')?+v:-1;V.just=0;const sk=secOf(k,v);if(sk&&!(sk in V.fold))V.fold[sk]=true;if(k!=='rcopy')V.cp=0;
+ V.note=(k==='dp'||k==='dp10')?+v:-1;V.just=0;const sk=secOf(k,v);if(sk&&!(sk in V.fold))V.fold[sk]=true;
  switch(k){
  case 'tab':V.tab=v;scrollTo(0,0);break;
  case 'go':V.date=v>=cur()?null:v;V.tab='today';scrollTo(0,0);break;
@@ -233,8 +233,6 @@ async function act(a){
  case 'undo':{edD(ds)[v].pop();save();break}
  case 'del':{edD(p[2])[v].splice(+p[3],1);save();break}
  case 'wk':{const w=edW(V.tab==='today'?weekStart(ds):wsel());w.c[v]=w.c[v]?0:1;save();break}
- case 'rpo':copyText(reportText(v));break;
- case 'rcopy':V.cp=(await copyText(reportText(v)))?1:-1;break;
  case 'rpw':{edW(v).snooze=Date.now()+H;save();break}
  case 'rps':{const w=edW(v);w.sent=w.sent?0:1;save();break}
  case 'pw':V.week=addDays(wsel(),-7);break;
@@ -252,6 +250,7 @@ async function act(a){
  render();pop(a);
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)act(b.dataset.a)});
+document.addEventListener('toggle',e=>{if(e.target.id==='hlp')V.help=e.target.open},true);
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='nd')act('add')});
 document.addEventListener('change',e=>{
  const c=e.target.dataset.c;if(!c)return;

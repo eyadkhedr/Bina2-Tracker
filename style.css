@@ -147,3 +147,5 @@ section.full .sh::before{background:var(--gold);box-shadow:0 0 0 4px color-mix(i
 .sh svg{width:18px;height:18px;fill:none;stroke:var(--mu);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .25s}
 section.shut .sh svg{transform:rotate(90deg)}
 section.shut{margin:12px 0}section.shut .bar{margin-bottom:0}
+
+details ol{padding-inline-start:22px;margin:4px 0 10px}details li{margin-bottom:6px;font-size:.9rem}details b{display:block;margin-top:6px}
