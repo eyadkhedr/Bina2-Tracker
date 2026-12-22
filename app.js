@@ -23,7 +23,7 @@ function sunTimes(ds){ // Egyptian Authority (Fajr 19.5, Isha 17.5), Asr shadow=
 }
 //#endcore
 const CK='<svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const IC={today:'<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/>',week:'<rect x="4" y="5" width="16" height="15" rx="4"/><path d="M4 10h16M9 3v4M15 3v4"/>',list:'<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',set:'<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/>'};
+const IC={today:'<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/>',week:'<rect x="4" y="5" width="16" height="15" rx="4"/><path d="M4 10h16M9 3v4M15 3v4"/>',list:'<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',stats:'<path d="M5 20v-8M12 20V5M19 20v-5"/>',set:'<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/>'};
 const LOGO='<svg viewBox="0 0 512 512"><defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16382e"/><stop offset="1" stop-color="#091410"/></linearGradient></defs><rect width="512" height="512" rx="116" fill="url(#lg)"/><path d="M146 372V240a110 110 0 0 1 220 0v132" fill="none" stroke="#46d6a8" stroke-width="28" stroke-linecap="round"/><path d="M198 372V252a58 58 0 0 1 116 0v120" fill="none" stroke="#e2bd6b" stroke-width="28" stroke-linecap="round"/><circle cx="256" cy="318" r="15" fill="#46d6a8"/></svg>';
 const FORM='https://formdesigner.pro/form/view/245182';
 const $=s=>document.querySelector(s);
@@ -40,6 +40,7 @@ const dur=ms=>{const m=Math.max(0,Math.floor(ms/6e4));return m>=60?`${Math.floor
 const sum=a=>a.reduce((x,y)=>x+y,0);
 
 // ---- data (homework is data: S.cfg, editable in Settings) ----
+// optional: from:'YYYY-MM-DD' on an item = it only counts from that date (so older days/weeks aren't penalised in the stats)
 // ===== HOMEWORK: add each new Tuesday's items here (daily = every day, weekly = once a week) =====
 const defCfg=()=>({daily:[
  {id:'witr',n:'صلاة الوتر',g:'witr'},{id:'r10',n:'قراءة 10 آيات في الوتر',g:'witr'},{id:'duaW',n:'الدعاء في الوتر',s:'بعد الركوع أو في السجود',g:'witr'},
@@ -57,7 +58,7 @@ let S=(()=>{try{return norm(JSON.parse(localStorage.getItem(KEY))||{})}catch(e){
 const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
 const dDef=()=>({c:{},ist:[0,0,0,0,0],dh:[0,0,0,0,0,0,0],dhm:0,mi:[],md:[]});
 const fixD=d=>{d.c=d.c||{};while(d.dh.length<DH.length)d.dh.push(0);return d};
-const getD=ds=>fixD(Object.assign(dDef(),S.days[ds]));
+const getD=ds=>{const d=fixD(Object.assign(dDef(),S.days[ds]));d.ds=ds;return d};
 const edD=ds=>fixD(S.days[ds]||(S.days[ds]=dDef()));
 const wDef=()=>({text:'',c:{},sent:0,snooze:0});
 const getW=ws=>{const w=Object.assign(wDef(),S.weeks[ws]);w.c=w.c||{};return w};
@@ -72,7 +73,7 @@ const weekStart=ds=>addDays(ds,-((dow(ds)-3+7)%7));
 const cur=()=>cycleOf(Date.now());
 let wl=null,wlT=0;
 async function keepAwake(){clearTimeout(wlT);wlT=setTimeout(()=>{if(wl){wl.release();wl=null}},12e4);if(wl||!navigator.wakeLock)return;try{wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}catch(e){}}
-const V={tab:'today',date:null,week:null,note:-1,cp:0,fold:{},just:0,help:0};
+const V={tab:'today',date:null,week:null,note:-1,cp:0,fold:{},just:0,help:0,month:null};
 const vd=()=>V.date||cur();
 const wsel=()=>V.week||weekStart(cur());
 
@@ -80,16 +81,48 @@ const wsel=()=>V.week||weekStart(cur());
 const dhTotal=d=>d.dh.reduce((a,b)=>a+b,0);
 const dhDone=d=>dhTotal(d)>=30||d.dhm?1:0;
 const nd=()=>S.cfg.daily.length,nw=()=>S.cfg.weekly.length;
-const dayChecks=d=>[...S.cfg.daily.map(t=>d.c[t.id]?1:0),...d.ist,dhDone(d)];
+const actD=ds=>S.cfg.daily.filter(t=>!t.from||!ds||ds>=t.from);
+const actW=ws=>S.cfg.weekly.filter(t=>!t.from||addDays(ws,6)>=t.from);
+const dayChecks=d=>[...actD(d.ds).map(t=>d.c[t.id]?1:0),...d.ist,dhDone(d)];
+const dayN=d=>actD(d.ds).length+6;
+const dayLess=d=>sum(dayChecks(d))<dayN(d);
 function weekStats(ws){
  const days=[...Array(7)].map((_,i)=>addDays(ws,i)),ds=days.map(getD),w=getW(ws);
  const mi=sum(ds.map(d=>d.mi.length)),md=sum(ds.map(d=>d.md.length));
- const done=sum(ds.map(d=>sum(dayChecks(d))))+sum(S.cfg.weekly.map(t=>w.c[t.id]?1:0))+Math.min(mi,10)+Math.min(md,10);
- return{days,ds,w,mi,md,pct:Math.round(done/(7*(nd()+6)+nw()+20)*100)};
+ const done=sum(ds.map(d=>sum(dayChecks(d))))+sum(actW(ws).map(t=>w.c[t.id]?1:0))+Math.min(mi,10)+Math.min(md,10);
+ return{days,ds,w,mi,md,pct:Math.round(done/(sum(ds.map(dayN))+actW(ws).length+20)*100)};
 }
 function streak(f){let c=cur(),n=0;if(!f(getD(c)))c=addDays(c,-1);while(f(getD(c))){n++;c=addDays(c,-1)}return n}
-const dayOk=d=>sum(dayChecks(d))/(nd()+6)>=.7;
+const dayOk=d=>sum(dayChecks(d))/dayN(d)>=.7;
 const items=()=>[...S.cfg.daily.map(t=>({id:t.id,n:t.n,f:d=>d.c[t.id]?1:0})),...PR.map((p,i)=>({n:'استغفار بعد '+p,f:d=>d.ist[i]})),{n:'الذكر المطلق 30',f:dhDone}];
+
+// ---- analytics ----
+const sitems=()=>[...S.cfg.daily.map(t=>({id:t.id,n:t.n,from:t.from,f:d=>d.c[t.id]?1:0})),{n:'الاستغفار بعد الصلوات',f:d=>sum(d.ist)/5},{n:'الذكر المطلق 30',f:dhDone}];
+const mKey=ds=>ds.slice(0,7);
+const mDays=mk=>{const[y,m]=mk.split('-').map(Number),n=new Date(Date.UTC(y,m,0)).getUTCDate();return[...Array(n)].map((_,i)=>`${mk}-${pad(i+1)}`)};
+const addM=(mk,n)=>{const[y,m]=mk.split('-').map(Number);return new Date(Date.UTC(y,m-1+n,1)).toISOString().slice(0,7)};
+const MN=(mk,o)=>{const[y,m]=mk.split('-').map(Number);return new Intl.DateTimeFormat('ar-EG',Object.assign({month:'long',timeZone:'UTC'},o)).format(Date.UTC(y,m-1,1))};
+const firstDay=()=>Object.keys(S.days).sort()[0]||'9999-99-99';
+function monthStats(mk){
+ const first=firstDay(),days=mDays(mk).filter(x=>x>=first&&x<=cur()),ds=days.map(getD),sc=d=>sum(dayChecks(d))/dayN(d);
+ const pct=days.length?Math.round(sum(ds.map(sc))/days.length*100):null;
+ const its=sitems().map(it=>{const a=days.map((x,i)=>[x,ds[i]]).filter(([x])=>!it.from||x>=it.from),v=a.map(([x,d])=>it.f(d));
+  let r=0,best=0;v.forEach(z=>{if(z>=1){r++;best=Math.max(best,r)}else r=0});
+  return{n:it.n,rate:a.length?sum(v)/a.length:null,run:best,q:it.id?a.filter(([x,d])=>d.c[it.id]===2).length:0}}).filter(x=>x.rate!==null);
+ const set=new Set();mDays(mk).forEach(x=>{const w=weekStart(x);set.add(w);set.add(addDays(w,-7));set.add(addDays(w,7))});
+ const weeks=[...set].filter(w=>mKey(addDays(w,6))===mk&&w<=cur()&&addDays(w,6)>=first).sort().map(w=>{const st=weekStats(w),A=actW(w);return{ws:w,pct:st.pct,done:addDays(w,7)<=cur(),mi:st.mi,md:st.md,wd:A.filter(t=>st.w.c[t.id]).length,wt:A.length}});
+ const wd=[0,1,2,3,4,5,6].map(k=>{const a=days.map((x,i)=>[x,ds[i]]).filter(([x])=>dow(x)===k);return a.length?{w:k,p:sum(a.map(([x,d])=>sc(d)))/a.length}:null}).filter(Boolean);
+ return{days:days.length,pct,its,weeks,wd,mi:sum(ds.map(d=>d.mi.length)),md:sum(ds.map(d=>d.md.length)),dh:sum(ds.map(dhTotal)),q:sum(its.map(i=>i.q))};
+}
+function streaks(){
+ const ks=Object.keys(S.days).sort();if(!ks.length)return{a:0,b:0,fa:0,fb:0};
+ const days=[];for(let x=ks[0];x<=cur();x=addDays(x,1))days.push(x);
+ let a=0,b=0,fa=0,fb=0;
+ days.forEach((x,i)=>{const d=getD(x),p=sum(dayChecks(d))/dayN(d),last=i===days.length-1;
+  if(p>=.7)a++;else if(!last)a=0;if(p>=1)fa++;else if(!last)fa=0;b=Math.max(b,a);fb=Math.max(fb,fa)});
+ return{a,b,fa,fb};
+}
+const ring=(p,c)=>`<div class="rg${c?' '+c:''}"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16"/><circle class="fg" cx="18" cy="18" r="16" pathLength="100" stroke-dasharray="${p||0} 100"/></svg><b>${p==null?'—':p+'%'}</b></div>`;
 
 // ---- weekly report ----
 function pending(){const n=Date.now(),w0=weekStart(cur());
@@ -132,21 +165,21 @@ function repBanner(){
 }
 function rToday(){
  const ds=vd(),d=getD(ds),ws=weekStart(ds),st=weekStats(ws),w=st.w,isCur=ds===cur(),tot=dhTotal(d),t=T(ds),now=Date.now();
- const pct=Math.round(sum(dayChecks(d))/(nd()+6)*100),left=T(addDays(ds,1)).fajr-now;
+ const sk=streaks(),pct=Math.round(sum(dayChecks(d))/dayN(d)*100),left=T(addDays(ds,1)).fajr-now;
  const old=Object.keys(S.days).length&&now-S.set.backup>6048e5;
- const prev=addDays(ds,-1),grace=isCur&&now-t.fajr<72e5&&S.days[prev]&&sum(dayChecks(getD(prev)))<nd()+6?`<button class="pill gold" data-a="go:${prev}">أكمل أمس ←</button>`:'';
+ const prev=addDays(ds,-1),grace=isCur&&now-t.fajr<72e5&&S.days[prev]&&dayLess(getD(prev))?`<button class="pill gold" data-a="go:${prev}">أكمل أمس ←</button>`:'';
  const dRow=x=>{const v=d.c[x.id]||0,q=x.q&&v===2;return row('cd:'+x.id,esc(x.n),v,q?'قضاء':esc(x.s||''),q?'ق':0)};
- const groups=GR.map(([g,title])=>{const A=S.cfg.daily.filter(x=>(x.g||'other')===g);if(!A.length)return '';
+ const groups=GR.map(([g,title])=>{const A=actD(ds).filter(x=>(x.g||'other')===g);if(!A.length)return '';
   const pre=g==='dua'?(w.text?`<div class="card ar">${esc(w.text)}</div>`:'<small>اكتب دعاء الأسبوع من تبويب الأسبوع</small>'):'';
   return sec(g,title,A.filter(x=>d.c[x.id]).length,A.length,pre+A.map(dRow).join(''))}).join('');
- const wk=nw()?sec('wk','مهام الأسبوع',S.cfg.weekly.filter(x=>w.c[x.id]).length,nw(),S.cfg.weekly.map(x=>row('wk:'+x.id,esc(x.n),w.c[x.id],dow(ds)===5&&x.id==='fri'?'اليوم الجمعة':'')).join('')):'';
+ const AW=actW(ws),wk=AW.length?sec('wk','مهام الأسبوع',AW.filter(x=>w.c[x.id]).length,AW.length,AW.map(x=>row('wk:'+x.id,esc(x.n),w.c[x.id],dow(ds)===5&&x.id==='fri'?'اليوم الجمعة':'')).join('')):'';
  const ist=sec('ist','الاستغفار بعد الصلوات',sum(d.ist),5,`<div class="chips">${PR.map((p,i)=>`<button class="${d.ist[i]?'on':''}" data-a="ist:${i}">${p}</button>`).join('')}</div>`);
  const dh=sec('dh','الذكر المطلق',d.dhm?30:tot,30,(wl?'<small>الشاشة تبقى مضاءة أثناء العدّ</small>':'')+(V.just?'<p class="ok">اكتملت الـ30 ✓</p>':'')+DH.map((n,i)=>`<div class="cw"><div class="ctr"><span>${n}</span><button data-a="dm:${i}" aria-label="نقص">−</button><b>${d.dh[i]}</b><button data-a="dp:${i}" aria-label="زيادة">+</button><button class="p10" data-a="dp10:${i}">+10</button></div>${V.note===i?`<p class="hn">${HN[i][0]}<small>${HN[i][1]}</small></p>`:''}</div>`).join('')+row('dhm','أتممت 30 ذكراً',dhDone(d),'يتحقق تلقائياً عند 30، أو اضغط هنا لو عددتها بنفسك'),tot+'/30');
  const tp=(k,l)=>`<div><button class="tap ${k}${st[k]>=10?' done':''}" data-tag="${k==='mi'?'استغفار':'دعاء'}" data-a="tap:${k}"><b>${st[k]}/10</b>${l}<small>${d[k].length?'آخر تسجيل '+tf(d[k][d[k].length-1]):'اضغط للتسجيل'}</small><i class="pb" style="width:${Math.min(100,st[k]*10)}%"></i></button><button class="undo ${k}" data-a="undo:${k}" ${d[k].length?'':'disabled'}>تراجع عن آخر تسجيل</button></div>`;
  const mj=sec('mj','المجالس (هذا الأسبوع)',Math.min(st.mi,10)+Math.min(st.md,10),20,`<div class="two">${tp('mi','الاستغفار في المجلس')}${tp('md','الدعاء بعد المجلس')}</div>`,'');
  const inst=!((typeof matchMedia==='function'&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone)&&!S.set.noInst;
  return `<header><button class="nb" data-a="prev" aria-label="اليوم السابق"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button><div class="hd"><h1>${AD[dow(ds)]}</h1><small>${ds}</small></div><div class="rg"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16"/><circle class="fg" cx="18" cy="18" r="16" pathLength="100" stroke-dasharray="${pct} 100"/></svg><b>${pct}%</b></div><button class="nb" data-a="next" ${isCur?'disabled':''} aria-label="اليوم التالي"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button></header>
- <div class="meta"><span class="pill">سلسلة ${streak(dayOk)} يوم</span>${isCur&&left>0?`<span class="pill">يتبقى ${dur(left)}</span>`:'<span class="pill gold">يوم سابق</span>'}${grace}</div>
+ <div class="meta"><span class="pill">سلسلة ${sk.a} يوم</span>${sk.fa?`<span class="pill">كاملة ${sk.fa}</span>`:''}${isCur&&left>0?`<span class="pill">يتبقى ${dur(left)}</span>`:'<span class="pill gold">يوم سابق</span>'}${grace}</div>
  ${repBanner()}
  ${inst?'<div class="note"><span>ثبّت التطبيق أولاً قبل أن تبدأ التسجيل. آيفون: سفاري ← مشاركة ← إضافة إلى الشاشة الرئيسية. أندرويد: قائمة المتصفح ← تثبيت التطبيق. البيانات المسجلة في المتصفح لا تنتقل إلى التطبيق المثبّت.</span><button data-a="hideinst" aria-label="إغلاق">✕</button></div>':''}
  ${old?'<button class="banner" data-a="export">لم تحفظ نسخة احتياطية منذ أكثر من أسبوع. اضغط للتصدير</button>':''}
@@ -154,8 +187,7 @@ function rToday(){
 }
 function rWeek(){
  const ws=wsel(),st=weekStats(ws),w=st.w,end=addDays(ws,6),isCurW=ws===weekStart(cur()),c=cur();
- const hist=[...new Set(Object.keys(S.days).map(weekStart))].sort().reverse();
- const logs=k=>st.days.map((x,i)=>st.ds[i][k].length?`<div>${AD[dow(x)]}: ${st.ds[i][k].map((t,j)=>`<button class="chip" data-a="del:${k}:${x}:${j}">${tf(t)} ✕</button>`).join('')}</div>`:'').join('')||'<small>لا شيء بعد</small>';
+  const logs=k=>st.days.map((x,i)=>st.ds[i][k].length?`<div>${AD[dow(x)]}: ${st.ds[i][k].map((t,j)=>`<button class="chip" data-a="del:${k}:${x}:${j}">${tf(t)} ✕</button>`).join('')}</div>`:'').join('')||'<small>لا شيء بعد</small>';
  const cell=(x,i,on,txt,a)=>x>c?'<span class="cell fut">·</span>':`<button class="cell${on===1?' on':on===2?' q':''}" data-a="${a}">${txt}</button>`;
  const G=[...S.cfg.daily.map(t=>({n:t.n,v:d=>d.c[t.id]||0,txt:d=>d.c[t.id]===2?'ق':d.c[t.id]?CK:'',a:x=>`cell:${t.id}:${x}`,tot:d=>d.c[t.id]?1:0,den:7})),
   {n:'الاستغفار بعد الصلوات',v:d=>sum(d.ist)===5?1:0,txt:d=>sum(d.ist)||'',a:x=>'go:'+x,tot:d=>sum(d.ist),den:35},
@@ -174,7 +206,41 @@ function rWeek(){
  <section><h2>الأيام <small>اضغط خانة لتعديلها</small></h2>${grid}<small>${dhw}</small></section>
  <section><h2>ملاحظات</h2>${ins}</section>
  <section><h2>سجل المجالس</h2><b>الاستغفار</b>${logs('mi')}<br><b>الدعاء</b>${logs('md')}</section>
- <section><h2>الأسابيع السابقة</h2>${hist.map(h=>`<button class="row" data-a="vw:${h}"><span class="t">${h}</span><span>${weekStats(h).pct}%</span></button>`).join('')||'<small>لا يوجد سجل بعد</small>'}</section>`;
+ <button class="btn alt" data-a="tab:stats">إحصائيات الشهر والمقارنة</button>`;
+}
+function rStats(){
+ const cm=mKey(cur()),mk=V.month||cm,M=monthStats(mk),P=monthStats(addM(mk,-1)),sk=streaks();
+ const by=(a,f)=>a.reduce((x,y)=>f(y)>f(x)?y:x),pc=x=>Math.round(x*100);
+ const dl=(a,b)=>a==null||b==null?'':`<span class="dl2 ${a>=b?'up':'dn'}">${a>=b?'▲':'▼'} ${Math.abs(a-b)}</span>`;
+ const ms=[...Array(6)].map((_,i)=>addM(mk,i-5)),mp=ms.map(m=>m===mk?M.pct:monthStats(m).pct);
+ const bars=ms.map((m,i)=>`<button class="mb${m===mk?' sel':''}" data-a="vm:${m}"><small>${mp[i]==null?'—':mp[i]+'%'}</small><span class="col"><i style="height:${mp[i]==null?3:Math.max(5,mp[i])}%"></i></span><small>${MN(m,{month:'short'})}</small></button>`).join('');
+ const dw=M.weeks.filter(w=>w.done),bw=dw.length?by(dw,w=>w.pct):null;
+ const bt=M.its.length?by(M.its,i=>i.rate):null,wt=M.its.length?by(M.its,i=>-i.rate):null,ct=M.its.length?by(M.its,i=>i.run):null,bd=M.wd.length?by(M.wd,x=>x.p):null;
+ const hl=(t,v,a)=>a?`<button class="line hl" data-a="${a}"><span>${t}</span><span>${v}</span></button>`:`<div class="line hl"><span>${t}</span><span>${v}</span></div>`;
+ const rank=[...M.its].sort((a,b)=>b.rate-a.rate).map(i=>{const p=P.its.find(x=>x.n===i.n),r=pc(i.rate);return `<div class="line"><span class="lb2">${esc(i.n)}</span><span class="mini"><i style="width:${r}%"></i></span><span class="pc">${r}%</span>${p?dl(r,pc(p.rate)):'<span class="dl2"></span>'}</div>`}).join('');
+ const wkl=M.weeks.map(w=>`<button class="line hl" data-a="vw:${w.ws}"><span>${w.ws.slice(5)} ← ${addDays(w.ws,6).slice(5)}${w.done?'':' (جارٍ)'}</span><span class="mini"><i style="width:${w.pct}%"></i></span><span class="pc${bw&&bw.ws===w.ws?' gold':''}">${w.pct}%</span></button>`).join('');
+ const tg=M.weeks.filter(w=>w.done),wtD=sum(M.weeks.map(w=>w.wd)),wtT=sum(M.weeks.map(w=>w.wt));
+ const body=M.days?`
+ <div class="hero card">${ring(M.pct,'big')}<div><b>متوسط الإنجاز اليومي</b><small>${M.days} يوم مسجّل</small>${P.pct!=null?`<small>${MN(addM(mk,-1))}: ${P.pct}% ${dl(M.pct,P.pct)}</small>`:'<small>لا بيانات للشهر السابق</small>'}</div></div>
+ <section><h2>مقارنة الشهور</h2><div class="card mbars">${bars}</div></section>
+ <section><h2>أبرز ما في الشهر</h2><div class="card">
+ ${bw?hl('أفضل أسبوع',`${bw.ws.slice(5)} ← ${addDays(bw.ws,6).slice(5)} · ${bw.pct}%`,'vw:'+bw.ws):''}
+ ${bt?hl('أفضل مهمة',`${esc(bt.n)} · ${pc(bt.rate)}%`):''}
+ ${ct&&ct.run>0?hl('الأكثر ثباتاً',`${esc(ct.n)} · ${ct.run} يوم متتالي`):''}
+ ${wt&&wt!==bt?hl('تحتاج اهتماماً',`${esc(wt.n)} · ${pc(wt.rate)}%`):''}
+ ${bd?hl('أفضل يوم في الأسبوع',`${AD[bd.w]} · ${pc(bd.p)}%`):''}</div></section>`:'<div class="card"><small>لا توجد بيانات في هذا الشهر بعد</small></div>';
+ const more=M.days?`
+ <section><h2>ترتيب المهام <small>مقارنة بالشهر السابق</small></h2><div class="card">${rank}</div></section>
+ <section><h2>أسابيع الشهر</h2><div class="card">${wkl||'<small>لا أسابيع مكتملة بعد</small>'}</div></section>
+ <section><h2>أرقام الشهر</h2><div class="card">
+ <div class="line"><span>الاستغفار في المجالس</span><span>${M.mi}</span></div><div class="line"><span>الدعاء بعد المجالس</span><span>${M.md}</span></div>
+ <div class="line"><span>أسابيع حققت 10 مرات في المجالس</span><span>${tg.filter(w=>w.mi>=10&&w.md>=10).length}/${tg.length}</span></div>
+ <div class="line"><span>مجموع الذكر المطلق</span><span>${M.dh}</span></div><div class="line"><span>أذكار تم قضاؤها</span><span>${M.q}</span></div>
+ <div class="line"><span>مهام الأسبوع المنجزة</span><span>${wtD}/${wtT}</span></div></div></section>`:'';
+ return `<header><button class="nb" data-a="pm" aria-label="الشهر السابق"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button><div class="hd"><h1>${MN(mk,{year:'numeric'})}</h1><small>الإحصائيات</small></div><button class="nb" data-a="nm" ${mk===cm?'disabled':''} aria-label="الشهر التالي"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button></header>
+ <div class="tiles"><div class="tile"><b>${sk.a}</b><small>سلسلة الأيام الحالية</small></div><div class="tile"><b>${sk.b}</b><small>أطول سلسلة</small></div><div class="tile"><b>${sk.fa}</b><small>أيام كاملة متتالية</small></div><div class="tile"><b>${sk.fb}</b><small>أطول أيام كاملة</small></div></div>
+ <small class="note2">السلسلة: يوم بإنجاز 70% أو أكثر. اليوم الكامل: كل المهام.</small>
+ ${body}${more}`;
 }
 function rList(){
  const A=S.list.map((x,i)=>({x,i})),on=A.filter(o=>!o.x.a),dn=A.filter(o=>o.x.a);
@@ -202,8 +268,8 @@ function rSet(){
 
 function render(){
  const y=scrollY;document.documentElement.dataset.theme=S.set.theme;
- $('#app').innerHTML={today:rToday,week:rWeek,list:rList,set:rSet}[V.tab]();
- $('#nav').innerHTML=[['today','اليوم'],['week','الأسبوع'],['list','قائمة الدعاء'],['set','الإعدادات']].map(([k,l])=>`<button data-a="tab:${k}" class="${V.tab===k?'act':''}"><svg viewBox="0 0 24 24">${IC[k]}</svg>${l}</button>`).join('');
+ $('#app').innerHTML={today:rToday,week:rWeek,stats:rStats,list:rList,set:rSet}[V.tab]();
+ $('#nav').innerHTML=[['today','اليوم'],['week','الأسبوع'],['stats','الإحصائيات'],['list','قائمة الدعاء'],['set','الإعدادات']].map(([k,l])=>`<button data-a="tab:${k}" class="${V.tab===k?'act':''}"><svg viewBox="0 0 24 24">${IC[k]}</svg>${l}</button>`).join('');
  scrollTo(0,y);
 }
 async function exportData(){if(await saveFile(`bina2-backup-${cairoDate(Date.now())}.json`,new Blob([JSON.stringify(S)],{type:'application/json'}))){S.set.backup=Date.now();save()}}
@@ -237,7 +303,10 @@ async function act(a){
  case 'rps':{const w=edW(v);w.sent=w.sent?0:1;save();break}
  case 'pw':V.week=addDays(wsel(),-7);break;
  case 'nw':{const n=addDays(wsel(),7);V.week=n>=weekStart(cur())?null:n;break}
- case 'vw':V.week=v===weekStart(cur())?null:v;scrollTo(0,0);break;
+ case 'vw':V.week=v===weekStart(cur())?null:v;V.tab='week';scrollTo(0,0);break;
+ case 'pm':V.month=addM(V.month||mKey(cur()),-1);break;
+ case 'nm':{const n=addM(V.month||mKey(cur()),1);V.month=n>=mKey(cur())?null:n;break}
+ case 'vm':V.month=v===mKey(cur())?null:v;break;
  case 'add':{const t=$('#nd').value.trim();if(t){S.list.push({t});save()}break}
  case 'ans':{const x=S.list[+v];x.a=x.a?0:Date.now();save();break}
  case 'up':case 'dn':{const i=+v,dr=k==='up'?-1:1;let j=i+dr;while(S.list[j]&&S.list[j].a)j+=dr;if(S.list[j]){[S.list[i],S.list[j]]=[S.list[j],S.list[i]];save()}break}
@@ -261,6 +330,7 @@ let last=cur();
 const tick=()=>{const c=cur();if(c!==last){last=c;if(!V.date)render()}else if(V.tab==='today'&&!V.date)render()};
 setInterval(tick,6e4);document.addEventListener('visibilitychange',tick);
 render();
+{const sp=$('#splash');if(sp&&sp.classList){const rm=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches,w=Math.max(0,(rm?250:1500)-(Date.now()-(window.__t0||Date.now())));setTimeout(()=>{sp.classList.add('out');setTimeout(()=>sp.remove(),600)},w)}}
 if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;let rl=0;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!rl){rl=1;location.reload()}});
  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});}

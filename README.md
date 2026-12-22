@@ -22,3 +22,5 @@ Settings > Export. Save the file to Drive / iCloud / send it to yourself. Import
 
 ## Adding new homework
 Open `app.js`, find `defCfg` (marked HOMEWORK) and add a line to `daily` or `weekly`, e.g. `{id:'x1',n:'اسم المهمة',g:'other'}` (add `q:1` to allow made-up status). Ids must be unique and never reused. Commit and push.
+
+Optional `from:'YYYY-MM-DD'` on a daily/weekly item makes it count only from that date, so the monthly stats stay fair when homework is added later.
