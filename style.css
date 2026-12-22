@@ -173,11 +173,11 @@ button.line{width:100%;text-align:start;background:none}
 .brand b{font-family:var(--brand);font-weight:600;letter-spacing:.02em}
 #splash{position:fixed;inset:0;z-index:100;background:#0a1512;color:#e9f1ec;transition:opacity .45s,visibility 0s .45s}
 #splash.out{opacity:0;visibility:hidden;pointer-events:none}
-.sp-logo{position:absolute;top:50%;left:50%;width:112px;height:112px;margin:-56px 0 0 -56px;fill:none;stroke-width:28;stroke-linecap:round}
+.sp-logo{position:absolute;top:50%;left:50%;width:128px;height:128px;margin:-64px 0 0 -64px;fill:none;stroke-width:28;stroke-linecap:round}
 .sp-logo path{stroke-dasharray:1;stroke-dashoffset:0;animation:draw .9s cubic-bezier(.6,0,.2,1) both}
 .sp-logo .a1{stroke:#46d6a8}.sp-logo .a2{stroke:#e2bd6b;animation-delay:.25s}
 .sp-logo .a3{fill:#46d6a8;stroke:none;transform-origin:256px 318px;animation:dot .4s .75s cubic-bezier(.3,1.6,.5,1) both}
-.sp-text{position:absolute;top:calc(50% + 76px);inset-inline:0;text-align:center;animation:fadeUp .6s .55s both}
+.sp-text{position:absolute;top:calc(50% + 86px);inset-inline:0;text-align:center;animation:fadeUp .6s .55s both}
 .sp-name{font:600 2.3rem/1.2 var(--brand);letter-spacing:.03em}.sp-name span{color:#e2bd6b}
 .sp-sub{font:600 .72rem/1 var(--brand);letter-spacing:.42em;color:#90aa9d;margin:4px 0 10px;padding-inline-start:.42em}
 .sp-ar{font:400 .95rem var(--ui);color:#90aa9d}
@@ -187,3 +187,10 @@ button.line{width:100%;text-align:start;background:none}
 @keyframes dot{from{transform:scale(0)}}
 @keyframes fadeUp{from{opacity:0;transform:translateY(8px)}}
 @keyframes bar{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+
+.grid{display:block;padding:6px 14px 4px}
+.gh,.gc{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.gh{padding:6px 0 2px}
+.gr{padding:10px 0;border-bottom:1px solid var(--bd)}.gr:last-child{border:0}
+.gl{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:.9rem;line-height:1.45;margin-bottom:6px}
+.gt{color:var(--mu);font-size:.8rem;white-space:nowrap}

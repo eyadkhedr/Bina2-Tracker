@@ -26,6 +26,7 @@ const CK='<svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke
 const IC={today:'<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/>',week:'<rect x="4" y="5" width="16" height="15" rx="4"/><path d="M4 10h16M9 3v4M15 3v4"/>',list:'<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',stats:'<path d="M5 20v-8M12 20V5M19 20v-5"/>',set:'<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/>'};
 const LOGO='<svg viewBox="0 0 512 512"><defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16382e"/><stop offset="1" stop-color="#091410"/></linearGradient></defs><rect width="512" height="512" rx="116" fill="url(#lg)"/><path d="M146 372V240a110 110 0 0 1 220 0v132" fill="none" stroke="#46d6a8" stroke-width="28" stroke-linecap="round"/><path d="M198 372V252a58 58 0 0 1 116 0v120" fill="none" stroke="#e2bd6b" stroke-width="28" stroke-linecap="round"/><circle cx="256" cy="318" r="15" fill="#46d6a8"/></svg>';
 const FORM='https://formdesigner.pro/form/view/245182';
+const CAL=''; // link to the shared Bina2 calendar (Google Calendar shareable link). Empty = hidden
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const AD=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'],SD=['أحد','إثن','ثلا','أرب','خمس','جمعة','سبت'];
@@ -41,13 +42,14 @@ const sum=a=>a.reduce((x,y)=>x+y,0);
 
 // ---- data (homework is data: S.cfg, editable in Settings) ----
 // optional: from:'YYYY-MM-DD' on an item = it only counts from that date (so older days/weeks aren't penalised in the stats)
-// ===== HOMEWORK: add each new Tuesday's items here (daily = every day, weekly = once a week) =====
+// ===== HOMEWORK: add each new Tuesday's items here (daily = every day, weekly = once a week, pr = once per prayer, 5 a day) =====
 const defCfg=()=>({daily:[
  {id:'witr',n:'صلاة الوتر',g:'witr'},{id:'r10',n:'قراءة 10 آيات في الوتر',g:'witr'},{id:'duaW',n:'الدعاء في الوتر',s:'بعد الركوع أو في السجود',g:'witr'},
  {id:'morning',n:'أذكار الصباح',s:'من الفجر إلى الشروق',g:'adh',q:1},{id:'evening',n:'أذكار المساء',s:'من العصر إلى المغرب',g:'adh',q:1},
  {id:'wake',n:'دعاء الاستيقاظ',s:'الحمد لله الذي أحيانا بعدما أماتنا وإليه النشور',g:'adh'},{id:'sleep',n:'آية الكرسي عند النوم',g:'adh'},
  {id:'wd',n:'الإلحاح في دعاء الأسبوع',g:'dua'}],
- weekly:[{id:'fri',n:'دعاء الجمعة (العصر إلى المغرب، 5 دقائق أو أكثر)'},{id:'list',n:'كتابة قائمة الدعاء'},{id:'istk',n:'الاستخارة مرة في الأسبوع'}]});
+ weekly:[{id:'fri',n:'دعاء الجمعة (العصر إلى المغرب، 5 دقائق أو أكثر)'},{id:'list',n:'كتابة قائمة الدعاء'},{id:'istk',n:'الاستخارة مرة في الأسبوع'},{id:'tfr',n:'التفريغ الجماعي',from:'2026-12-23'}],
+ pr:[{id:'mosque',n:'الخمس صلوات في المسجد',from:'2026-12-23'},{id:'early',n:'الذهاب للمسجد بدري وتحية المسجد قبل كل صلاة',from:'2026-12-23'}]});
 const blank=()=>({days:{},weeks:{},list:[],cfg:defCfg(),set:{theme:'auto',off:0,backup:0,form:FORM,hide:0}});
 function norm(j){
  const s=Object.assign(blank(),j);s.set=Object.assign(blank().set,j.set||{});s.cfg=defCfg();s.list=(j.list||[]).map(x=>typeof x==='string'?{t:x}:x);
@@ -56,8 +58,8 @@ function norm(j){
  return s}
 let S=(()=>{try{return norm(JSON.parse(localStorage.getItem(KEY))||{})}catch(e){return blank()}})();
 const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
-const dDef=()=>({c:{},ist:[0,0,0,0,0],dh:[0,0,0,0,0,0,0],dhm:0,mi:[],md:[]});
-const fixD=d=>{d.c=d.c||{};while(d.dh.length<DH.length)d.dh.push(0);return d};
+const dDef=()=>({c:{},ist:[0,0,0,0,0],pr:{},dh:[0,0,0,0,0,0,0],dhm:0,mi:[],md:[]});
+const fixD=d=>{d.c=d.c||{};d.pr=d.pr||{};while(d.dh.length<DH.length)d.dh.push(0);return d};
 const getD=ds=>{const d=fixD(Object.assign(dDef(),S.days[ds]));d.ds=ds;return d};
 const edD=ds=>fixD(S.days[ds]||(S.days[ds]=dDef()));
 const wDef=()=>({text:'',c:{},sent:0,snooze:0});
@@ -83,8 +85,9 @@ const dhDone=d=>dhTotal(d)>=30||d.dhm?1:0;
 const nd=()=>S.cfg.daily.length,nw=()=>S.cfg.weekly.length;
 const actD=ds=>S.cfg.daily.filter(t=>!t.from||!ds||ds>=t.from);
 const actW=ws=>S.cfg.weekly.filter(t=>!t.from||addDays(ws,6)>=t.from);
-const dayChecks=d=>[...actD(d.ds).map(t=>d.c[t.id]?1:0),...d.ist,dhDone(d)];
-const dayN=d=>actD(d.ds).length+6;
+const actP=ds=>(S.cfg.pr||[]).filter(t=>!t.from||!ds||ds>=t.from);
+const dayChecks=d=>[...actD(d.ds).map(t=>d.c[t.id]?1:0),...d.ist,...actP(d.ds).flatMap(t=>d.pr[t.id]||[0,0,0,0,0]),dhDone(d)];
+const dayN=d=>actD(d.ds).length+actP(d.ds).length*5+6;
 const dayLess=d=>sum(dayChecks(d))<dayN(d);
 function weekStats(ws){
  const days=[...Array(7)].map((_,i)=>addDays(ws,i)),ds=days.map(getD),w=getW(ws);
@@ -94,10 +97,10 @@ function weekStats(ws){
 }
 function streak(f){let c=cur(),n=0;if(!f(getD(c)))c=addDays(c,-1);while(f(getD(c))){n++;c=addDays(c,-1)}return n}
 const dayOk=d=>sum(dayChecks(d))/dayN(d)>=.7;
-const items=()=>[...S.cfg.daily.map(t=>({id:t.id,n:t.n,f:d=>d.c[t.id]?1:0})),...PR.map((p,i)=>({n:'استغفار بعد '+p,f:d=>d.ist[i]})),{n:'الذكر المطلق 30',f:dhDone}];
+const items=()=>[...S.cfg.daily.map(t=>({id:t.id,n:t.n,f:d=>d.c[t.id]?1:0})),...PR.map((p,i)=>({n:'استغفار بعد '+p,f:d=>d.ist[i]})),...(S.cfg.pr||[]).map(t=>({n:t.n,f:d=>sum(d.pr[t.id]||[0])===5?1:0})),{n:'الذكر المطلق 30',f:dhDone}];
 
 // ---- analytics ----
-const sitems=()=>[...S.cfg.daily.map(t=>({id:t.id,n:t.n,from:t.from,f:d=>d.c[t.id]?1:0})),{n:'الاستغفار بعد الصلوات',f:d=>sum(d.ist)/5},{n:'الذكر المطلق 30',f:dhDone}];
+const sitems=()=>[...S.cfg.daily.map(t=>({id:t.id,n:t.n,from:t.from,f:d=>d.c[t.id]?1:0})),...(S.cfg.pr||[]).map(t=>({n:t.n,from:t.from,f:d=>sum(d.pr[t.id]||[0])/5})),{n:'الاستغفار بعد الصلوات',f:d=>sum(d.ist)/5},{n:'الذكر المطلق 30',f:dhDone}];
 const mKey=ds=>ds.slice(0,7);
 const mDays=mk=>{const[y,m]=mk.split('-').map(Number),n=new Date(Date.UTC(y,m,0)).getUTCDate();return[...Array(n)].map((_,i)=>`${mk}-${pad(i+1)}`)};
 const addM=(mk,n)=>{const[y,m]=mk.split('-').map(Number);return new Date(Date.UTC(y,m-1+n,1)).toISOString().slice(0,7)};
@@ -173,6 +176,7 @@ function rToday(){
   const pre=g==='dua'?(w.text?`<div class="card ar">${esc(w.text)}</div>`:'<small>اكتب دعاء الأسبوع من تبويب الأسبوع</small>'):'';
   return sec(g,title,A.filter(x=>d.c[x.id]).length,A.length,pre+A.map(dRow).join(''))}).join('');
  const AW=actW(ws),wk=AW.length?sec('wk','مهام الأسبوع',AW.filter(x=>w.c[x.id]).length,AW.length,AW.map(x=>row('wk:'+x.id,esc(x.n),w.c[x.id],dow(ds)===5&&x.id==='fri'?'اليوم الجمعة':'')).join('')):'';
+ const prs=actP(ds).map(t=>sec('pr_'+t.id,esc(t.n),sum(d.pr[t.id]||[0]),5,`<div class="chips">${PR.map((p,i)=>`<button class="${(d.pr[t.id]||[])[i]?'on':''}" data-a="prc:${t.id}:${i}">${p}</button>`).join('')}</div>`)).join('');
  const ist=sec('ist','الاستغفار بعد الصلوات',sum(d.ist),5,`<div class="chips">${PR.map((p,i)=>`<button class="${d.ist[i]?'on':''}" data-a="ist:${i}">${p}</button>`).join('')}</div>`);
  const dh=sec('dh','الذكر المطلق',d.dhm?30:tot,30,(wl?'<small>الشاشة تبقى مضاءة أثناء العدّ</small>':'')+(V.just?'<p class="ok">اكتملت الـ30 ✓</p>':'')+DH.map((n,i)=>`<div class="cw"><div class="ctr"><span>${n}</span><button data-a="dm:${i}" aria-label="نقص">−</button><b>${d.dh[i]}</b><button data-a="dp:${i}" aria-label="زيادة">+</button><button class="p10" data-a="dp10:${i}">+10</button></div>${V.note===i?`<p class="hn">${HN[i][0]}<small>${HN[i][1]}</small></p>`:''}</div>`).join('')+row('dhm','أتممت 30 ذكراً',dhDone(d),'يتحقق تلقائياً عند 30، أو اضغط هنا لو عددتها بنفسك'),tot+'/30');
  const tp=(k,l)=>`<div><button class="tap ${k}${st[k]>=10?' done':''}" data-tag="${k==='mi'?'استغفار':'دعاء'}" data-a="tap:${k}"><b>${st[k]}/10</b>${l}<small>${d[k].length?'آخر تسجيل '+tf(d[k][d[k].length-1]):'اضغط للتسجيل'}</small><i class="pb" style="width:${Math.min(100,st[k]*10)}%"></i></button><button class="undo ${k}" data-a="undo:${k}" ${d[k].length?'':'disabled'}>تراجع عن آخر تسجيل</button></div>`;
@@ -183,18 +187,19 @@ function rToday(){
  ${repBanner()}
  ${inst?'<div class="note"><span>ثبّت التطبيق أولاً قبل أن تبدأ التسجيل. آيفون: سفاري ← مشاركة ← إضافة إلى الشاشة الرئيسية. أندرويد: قائمة المتصفح ← تثبيت التطبيق. البيانات المسجلة في المتصفح لا تنتقل إلى التطبيق المثبّت.</span><button data-a="hideinst" aria-label="إغلاق">✕</button></div>':''}
  ${old?'<button class="banner" data-a="export">لم تحفظ نسخة احتياطية منذ أكثر من أسبوع. اضغط للتصدير</button>':''}
- <div class="cols">${wk}${groups}${ist}${dh}${mj}</div>`;
+ <div class="cols">${wk}${groups}${prs}${ist}${dh}${mj}</div>`;
 }
 function rWeek(){
  const ws=wsel(),st=weekStats(ws),w=st.w,end=addDays(ws,6),isCurW=ws===weekStart(cur()),c=cur();
   const logs=k=>st.days.map((x,i)=>st.ds[i][k].length?`<div>${AD[dow(x)]}: ${st.ds[i][k].map((t,j)=>`<button class="chip" data-a="del:${k}:${x}:${j}">${tf(t)} ✕</button>`).join('')}</div>`:'').join('')||'<small>لا شيء بعد</small>';
  const cell=(x,i,on,txt,a)=>x>c?'<span class="cell fut">·</span>':`<button class="cell${on===1?' on':on===2?' q':''}" data-a="${a}">${txt}</button>`;
- const G=[...S.cfg.daily.map(t=>({n:t.n,v:d=>d.c[t.id]||0,txt:d=>d.c[t.id]===2?'ق':d.c[t.id]?CK:'',a:x=>`cell:${t.id}:${x}`,tot:d=>d.c[t.id]?1:0,den:7})),
+ const G=[...S.cfg.daily.filter(t=>!t.from||end>=t.from).map(t=>({n:t.n,v:d=>d.c[t.id]||0,txt:d=>d.c[t.id]===2?'ق':d.c[t.id]?CK:'',a:x=>`cell:${t.id}:${x}`,tot:d=>d.c[t.id]?1:0,den:7})),
+  ...(S.cfg.pr||[]).filter(t=>!t.from||end>=t.from).map(t=>({n:t.n,v:d=>sum(d.pr[t.id]||[0])===5?1:0,txt:d=>sum(d.pr[t.id]||[0])||'',a:x=>'go:'+x,tot:d=>sum(d.pr[t.id]||[0]),den:35})),
   {n:'الاستغفار بعد الصلوات',v:d=>sum(d.ist)===5?1:0,txt:d=>sum(d.ist)||'',a:x=>'go:'+x,tot:d=>sum(d.ist),den:35},
   {n:'الذكر المطلق 30',v:dhDone,txt:d=>dhDone(d)?CK:'',a:x=>'go:'+x,tot:dhDone,den:7},
   {n:'استغفار المجالس',v:d=>0,txt:d=>d.mi.length||'',a:x=>'go:'+x,tot:d=>d.mi.length,den:10},
   {n:'دعاء بعد المجالس',v:d=>0,txt:d=>d.md.length||'',a:x=>'go:'+x,tot:d=>d.md.length,den:10}];
- const grid=`<div class="grid"><span></span>${st.days.map(x=>`<span class="h">${SD[dow(x)]}</span>`).join('')}<span></span>`+G.map(g=>`<span class="lb">${esc(g.n)}</span>${st.days.map((x,i)=>cell(x,i,g.v(st.ds[i]),g.txt(st.ds[i]),g.a(x))).join('')}<span class="h">${sum(st.ds.map(g.tot))}/${g.den}</span>`).join('')+'</div>';
+ const grid=`<div class="grid"><div class="gh">${st.days.map(x=>`<span class="h">${SD[dow(x)]}</span>`).join('')}</div>`+G.map(g=>`<div class="gr"><div class="gl"><span>${esc(g.n)}</span><span class="gt">${sum(st.ds.map(g.tot))}/${g.den}</span></div><div class="gc">${st.days.map((x,i)=>cell(x,i,g.v(st.ds[i]),g.txt(st.ds[i]),g.a(x))).join('')}</div></div>`).join('')+'</div>';
  const it=items().map(x=>({n:x.n,c:st.ds.filter((d,i)=>st.days[i]<=c&&x.f(d)).length,s:streak(x.f)}));
  const lo=it.reduce((a,b)=>b.c<a.c?b:a),hi=it.reduce((a,b)=>b.c>a.c?b:a),lng=it.reduce((a,b)=>b.s>a.s?b:a),pp=weekStats(addDays(ws,-7)).pct,df=st.pct-pp;
  const ins=`<div class="card"><div class="line"><span>الأضعف</span><span>${esc(lo.n)} (${lo.c})</span></div><div class="line"><span>الأقوى</span><span>${esc(hi.n)} (${hi.c})</span></div><div class="line"><span>أطول سلسلة</span><span>${esc(lng.n)}: ${lng.s} يوم</span></div><div class="line"><span>مقارنة بالأسبوع الماضي</span><span>${df>0?'+':''}${df}%</span></div></div>`;
@@ -202,7 +207,7 @@ function rWeek(){
  return `<header><button class="nb" data-a="pw" aria-label="الأسبوع السابق"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button><div class="hd"><h1>أسبوع ${ws}</h1><small>${st.pct}% · التقرير الثلاثاء ${end} بعد المغرب</small></div><button class="nb" data-a="nw" ${isCurW?'disabled':''} aria-label="الأسبوع التالي"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button></header>
  <div class="bar"><i style="width:${st.pct}%"></i></div>
  <section><h2>التقرير</h2>${row('rps:'+ws,'تم إرسال التقرير',w.sent)}<div class="acts"><a class="btn" href="${esc(FORM)}" target="_blank" rel="noopener">فتح الفورم</a></div></section>
- <section><h2>مهام الأسبوع</h2>${S.cfg.weekly.map(x=>row('wk:'+x.id,esc(x.n),w.c[x.id])).join('')}<input type="text" id="wtext" data-c="wtext" placeholder="دعاء هذا الأسبوع" value="${esc(w.text)}"></section>
+ <section><h2>مهام الأسبوع</h2>${actW(ws).map(x=>row('wk:'+x.id,esc(x.n),w.c[x.id])).join('')}<input type="text" id="wtext" data-c="wtext" placeholder="دعاء هذا الأسبوع" value="${esc(w.text)}"></section>
  <section><h2>الأيام <small>اضغط خانة لتعديلها</small></h2>${grid}<small>${dhw}</small></section>
  <section><h2>ملاحظات</h2>${ins}</section>
  <section><h2>سجل المجالس</h2><b>الاستغفار</b>${logs('mi')}<br><b>الدعاء</b>${logs('md')}</section>
@@ -255,7 +260,7 @@ function rSet(){
  return `<header><div style="flex:1"><h1>الإعدادات</h1></div></header>
  <div class="brand">${LOGO}<div><b>bina2 <i>Tracker</i></b><small>تتبّع واجبات الدورة أسبوعاً بأسبوع</small></div></div>
  <section><h2>المظهر</h2><div class="seg">${[['auto','تلقائي'],['dark','داكن'],['light','فاتح']].map(([k,l])=>`<button class="btn${S.set.theme===k?'':' alt'}" data-a="theme:${k}">${l}</button>`).join('')}</div></section>
- <section><h2>تذكيرات التقويم</h2><small>أسبوع كامل من الأربعاء إلى الثلاثاء: أذكار الصباح والمساء، الذكر المطلق، الوتر وأذكار النوم، دعاء الجمعة، مهام الأسبوع، وتذكير واحد للتقرير بعد المغرب يوم الثلاثاء. حمّل ملفاً جديداً كل ثلاثاء.</small><button class="btn" data-a="ics">تحميل تذكيرات الأسبوع</button>
+ <section><h2>تذكيرات التقويم</h2>${CAL?'<a class="btn" href="'+esc(CAL)+'" target="_blank" rel="noopener">اشترك في تقويم bina2 (يتحدّث تلقائياً)</a><small>بعد الاشتراك اضبط إشعارات تقويم bina2 في تطبيق التقويم على «وقت الحدث» حتى يصلك التنبيه. التنبيهات خاصة بكل شخص.</small><small>أو حمّل ملف هذا الأسبوع يدوياً:</small>':''}<small>أسبوع كامل من الأربعاء إلى الثلاثاء: أذكار الصباح والمساء، الذكر المطلق، الوتر وأذكار النوم، دعاء الجمعة، مهام الأسبوع، وتذكير واحد للتقرير بعد المغرب يوم الثلاثاء. حمّل ملفاً جديداً كل ثلاثاء.</small><button class="btn" data-a="ics">تحميل تذكيرات الأسبوع</button>
  <details id="hlp" ${V.help?'open':''}><summary>كيف أضيف الملف إلى التقويم؟</summary>
  <b>آيفون (تقويم آبل)</b><ol><li>اضغط تحميل ثم احفظ الملف في تطبيق «الملفات».</li><li>في «الملفات» اضغط مطولاً على الملف وأنت ممسك به بإصبع.</li><li>بإصبع آخر اضغط على تطبيق «التقويم» لفتحه، ثم أفلت الملف داخله.</li><li>اضغط «إضافة الكل» واختر التقويم.</li></ol>
  <small>لو لم تنجح: أرسل الملف لنفسك عبر تطبيق «البريد» الأصلي، افتحه واضغط على الملف ثم «إضافة الكل».</small>
@@ -276,9 +281,9 @@ async function exportData(){if(await saveFile(`bina2-backup-${cairoDate(Date.now
 function importJson(txt){
  try{const j=JSON.parse(txt);if(!j.days||!j.weeks)throw 0;if(!confirm('سيتم استبدال البيانات الحالية. متابعة؟'))return;S=norm(j);save();render()}catch(e){alert('نسخة غير صالحة')}
 }
-const FB=['ans','dhm','cd','cell','wk','ist','dp','dp10','dm','tap','undo'];
+const FB=['prc','ans','dhm','cd','cell','wk','ist','dp','dp10','dm','tap','undo'];
 function pop(a){const k=a.split(':')[0];if(!FB.includes(k))return;const el=document.querySelector(`[data-a="${a}"]`);if(!el)return;el.classList.add('pop');const b=(k==='dp'||k==='dm'||k==='dp10')?el.parentElement.querySelector('b'):k==='tap'?el.querySelector('b'):null;if(b)b.classList.add('bump')}
-const secOf=(k,v)=>k==='cd'?((S.cfg.daily.find(x=>x.id===v)||{}).g||'other'):k==='ist'?'ist':['dp','dp10','dm','dhm'].includes(k)?'dh':(k==='tap'||k==='undo')?'mj':k==='wk'?'wk':null;
+const secOf=(k,v)=>k==='cd'?((S.cfg.daily.find(x=>x.id===v)||{}).g||'other'):k==='prc'?'pr_'+v:k==='ist'?'ist':['dp','dp10','dm','dhm'].includes(k)?'dh':(k==='tap'||k==='undo')?'mj':k==='wk'?'wk':null;
 async function act(a){
  const p=a.split(':'),k=p[0],v=p[1],ds=vd();
  if(navigator.vibrate&&FB.includes(k))navigator.vibrate(k==='tap'?20:10);
@@ -294,6 +299,7 @@ async function act(a){
  case 'cd':cyc(edD(ds),v);save();break;
  case 'cell':cyc(edD(p[2]),v);save();break;
  case 'ist':{edD(ds).ist[+v]^=1;save();break}
+ case 'prc':{const d=edD(ds),a=d.pr[v]||(d.pr[v]=[0,0,0,0,0]);a[+p[2]]^=1;save();break}
  case 'dp':case 'dp10':case 'dm':{const d=edD(ds),b=dhTotal(d);d.dh[+v]=Math.max(0,d.dh[+v]+(k==='dp'?1:k==='dp10'?10:-1));save();V.just=b<30&&dhTotal(d)>=30;if(V.just&&navigator.vibrate)navigator.vibrate([40,60,40,60,120]);await keepAwake();break}
  case 'tap':{edD(ds)[v].push(Date.now());save();break}
  case 'undo':{edD(ds)[v].pop();save();break}
