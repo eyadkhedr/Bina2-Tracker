@@ -29,7 +29,7 @@ const FORM='https://formdesigner.pro/form/view/245182';
 const CAL=''; // link to the shared Bina2 calendar (Google Calendar shareable link). Empty = hidden
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const AD=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'],SD1=['ح','ن','ث','ر','خ','ج','س'];
+const AD=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'],SD=['أحد','إثن','ثلا','أرب','خمس','جمعة','سبت'];
 const PR=['الفجر','الظهر','العصر','المغرب','العشاء'];
 const DH=['الحمد لله','الله أكبر','سبحان الله','لا إله إلا الله','لا حول ولا قوة إلا بالله','الصلاة على النبي ﷺ','أستغفر الله'];
 const TR=['«وأن غراسها: سبحان الله، والحمد لله، ولا إله إلا الله، والله أكبر»','رواه الترمذي'];
@@ -49,7 +49,7 @@ const defCfg=()=>({daily:[
  {id:'wake',n:'دعاء الاستيقاظ',s:'الحمد لله الذي أحيانا بعدما أماتنا وإليه النشور',g:'adh',q:1},{id:'sleep',n:'آية الكرسي عند النوم',g:'adh',q:1},
  {id:'wd',n:'الإلحاح في دعاء الأسبوع',g:'dua'}],
  weekly:[{id:'fri',n:'دعاء الجمعة (العصر إلى المغرب، 5 دقائق أو أكثر)'},{id:'list',n:'كتابة قائمة الدعاء'},{id:'istk',n:'الاستخارة مرة في الأسبوع'},{id:'tfr',n:'التفريغ الجماعي',from:'2026-12-23'}],
- pr:[{id:'mosque',n:'الخمس صلوات في المسجد',s:'في المسجد',from:'2026-12-23'},{id:'early',n:'الذهاب للمسجد بدري وتحية المسجد قبل كل صلاة',s:'بدري وتحية',from:'2026-12-23'}]});
+ pr:[{id:'mosque',n:'الخمس صلوات في المسجد',s:'في المسجد',from:'2026-12-23'},{id:'early',n:'تحية المسجد قبل كل صلاة',s:'تحية',from:'2026-12-23'}]});
 const blank=()=>({days:{},weeks:{},list:[],cats:[],cfg:defCfg(),set:{theme:'auto',off:0,backup:0,form:FORM,hide:0}});
 function norm(j){
  const s=Object.assign(blank(),j);s.set=Object.assign(blank().set,j.set||{});s.cfg=defCfg();s.cats=j.cats||[];s.list=(j.list||[]).map(x=>typeof x==='string'?{t:x}:x);
@@ -146,7 +146,6 @@ function ics(){
   add('wt',ds,t.isha+108e5,'الوتر وأذكار النوم','الوتر مع 10 آيات والدعاء فيه، آية الكرسي عند النوم، والإلحاح في دعاء الأسبوع');
   [['fj','fajr','الفجر'],['zh','dhuhr','الظهر'],['as','asr','العصر'],['mg','maghrib','المغرب'],['is','isha','العشاء']].forEach(([k,f,n])=>add('p'+k,ds,t[f]-9e5,'الذهاب للمسجد بدري: '+n,'تحية المسجد قبل الصلاة، والصلاة في المسجد، ثم الاستغفار بعدها'));
   if(w===5)add('fri',ds,t.maghrib-18e5,'دعاء الجمعة قبل المغرب','5 دقائق أو أكثر');
-  if(w===4)add('wk',ds,t.isha+36e5,'مهام الأسبوع','كتابة قائمة الدعاء والاستخارة');
   if(w===2)add('rep',ds,t.maghrib+6e5,'تقرير الأسبوع: افتح الفورم','الفورم '+FORM)}
  o.push('END:VCALENDAR');return{text:o.join('\r\n'),start:s};
 }
@@ -194,7 +193,7 @@ function rWeek(){
   {n:'الذكر المطلق 30',v:dhDone,txt:d=>dhDone(d)?CK:'',a:x=>'go:'+x,tot:dhDone,den:7},
   {n:'استغفار المجالس',v:d=>0,txt:d=>d.mi.length||'',a:x=>'go:'+x,tot:d=>d.mi.length,den:10},
   {n:'دعاء بعد المجالس',v:d=>0,txt:d=>d.md.length||'',a:x=>'go:'+x,tot:d=>d.md.length,den:10}];
- const grid=`<div class="grid"><span></span>${st.days.map(x=>`<span class="h">${SD1[dow(x)]}</span>`).join('')}<span></span>`+G.map((g,gi)=>`<button class="lb${V.gx===gi?' open':''}" data-a="gx:${gi}">${esc(g.n)}</button>${st.days.map((x,i)=>cell(x,i,g.v(st.ds[i]),g.txt(st.ds[i]),g.a(x))).join('')}<span class="h">${sum(st.ds.map(g.tot))}/${g.den}</span>`).join('')+'</div>';
+ const grid=`<div class="grid"><span></span>${st.days.map(x=>`<span class="h">${SD[dow(x)]}</span>`).join('')}<span></span>`+G.map((g,gi)=>`<button class="lb${V.gx===gi?' open':''}" data-a="gx:${gi}">${esc(g.n)}</button>${st.days.map((x,i)=>cell(x,i,g.v(st.ds[i]),g.txt(st.ds[i]),g.a(x))).join('')}<span class="h">${sum(st.ds.map(g.tot))}/${g.den}</span>`).join('')+'</div>';
  const it=items().map(x=>({n:x.n,c:st.ds.filter((d,i)=>st.days[i]<=c&&x.f(d)).length,s:streak(x.f)}));
  const lo=it.reduce((a,b)=>b.c<a.c?b:a),hi=it.reduce((a,b)=>b.c>a.c?b:a),lng=it.reduce((a,b)=>b.s>a.s?b:a),pp=weekStats(addDays(ws,-7)).pct,df=st.pct-pp;
  const ins=`<div class="card"><div class="line"><span>الأضعف</span><span>${esc(lo.n)} (${lo.c})</span></div><div class="line"><span>الأقوى</span><span>${esc(hi.n)} (${hi.c})</span></div><div class="line"><span>أطول سلسلة</span><span>${esc(lng.n)}: ${lng.s} يوم</span></div><div class="line"><span>مقارنة بالأسبوع الماضي</span><span>${df>0?'+':''}${df}%</span></div></div>`;
@@ -261,7 +260,7 @@ function rSet(){
  return `<header><div style="flex:1"><h1>الإعدادات</h1></div></header>
  <div class="brand">${LOGO}<div><b>bina2 <i>Tracker</i></b><small>تتبّع واجبات الدورة أسبوعاً بأسبوع</small></div></div>
  <section><h2>المظهر</h2><div class="seg">${[['auto','تلقائي'],['dark','داكن'],['light','فاتح']].map(([k,l])=>`<button class="btn${S.set.theme===k?'':' alt'}" data-a="theme:${k}">${l}</button>`).join('')}</div></section>
- <section><h2>تذكيرات التقويم</h2>${CAL?'<a class="btn" href="'+esc(CAL)+'" target="_blank" rel="noopener">اشترك في تقويم bina2 (يتحدّث تلقائياً)</a><small>بعد الاشتراك اضبط إشعارات تقويم bina2 في تطبيق التقويم على «وقت الحدث» حتى يصلك التنبيه. التنبيهات خاصة بكل شخص.</small><small>أو حمّل ملف هذا الأسبوع يدوياً:</small>':''}<small>أسبوع كامل من الأربعاء إلى الثلاثاء: أذكار الصباح والمساء، الوتر وأذكار النوم، الذهاب للمسجد بدري قبل كل صلاة، دعاء الجمعة، مهام الأسبوع، وتذكير تقرير الثلاثاء بعد المغرب. حمّل ملفاً جديداً كل ثلاثاء.</small><button class="btn" data-a="ics">تحميل تذكيرات الأسبوع</button>
+ <section><h2>تذكيرات التقويم</h2>${CAL?'<a class="btn" href="'+esc(CAL)+'" target="_blank" rel="noopener">اشترك في تقويم bina2 (يتحدّث تلقائياً)</a><small>بعد الاشتراك اضبط إشعارات تقويم bina2 في تطبيق التقويم على «وقت الحدث» حتى يصلك التنبيه. التنبيهات خاصة بكل شخص.</small><small>أو حمّل ملف هذا الأسبوع يدوياً:</small>':''}<small>أسبوع كامل من الأربعاء إلى الثلاثاء: أذكار الصباح والمساء، الوتر وأذكار النوم، الذهاب للمسجد بدري قبل كل صلاة، دعاء الجمعة، وتذكير تقرير الثلاثاء بعد المغرب. حمّل ملفاً جديداً كل ثلاثاء.</small><button class="btn" data-a="ics">تحميل تذكيرات الأسبوع</button>
  <details id="hlp" ${V.help?'open':''}><summary>كيف أضيف الملف إلى التقويم؟</summary>
  <b>آيفون (تقويم آبل)</b><ol><li>اضغط تحميل ثم احفظ الملف في تطبيق «الملفات».</li><li>في «الملفات» اضغط مطولاً على الملف وأنت ممسك به بإصبع.</li><li>بإصبع آخر اضغط على تطبيق «التقويم» لفتحه، ثم أفلت الملف داخله.</li><li>اضغط «إضافة الكل» واختر التقويم.</li></ol>
  <small>لو لم تنجح: أرسل الملف لنفسك عبر تطبيق «البريد» الأصلي، افتحه واضغط على الملف ثم «إضافة الكل».</small>
